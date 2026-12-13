@@ -1,0 +1,180 @@
+use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+
+use tempfile::TempDir;
+
+use crate::SeedRequest;
+use crate::seed::seed;
+
+struct Fixture {
+	dir: TempDir,
+}
+
+impl Fixture {
+	fn new() -> Self {
+		Self {
+			dir: TempDir::new().expect("temp dir"),
+		}
+	}
+
+	fn source(&self) -> PathBuf {
+		let path = self.dir.path().join("source");
+		fs::create_dir_all(&path).expect("source");
+		path
+	}
+
+	fn destination(&self) -> PathBuf {
+		let path = self.dir.path().join("destination");
+		fs::create_dir_all(&path).expect("destination");
+		path
+	}
+
+	fn link_dir(&self) -> PathBuf {
+		let path = self.dir.path().join("link");
+		fs::create_dir_all(&path).expect("link dir");
+		path
+	}
+}
+
+fn write(path: &Path, body: &str) {
+	fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+	fs::write(path, body).expect("file");
+}
+
+#[test]
+fn each_entry_is_copied_with_its_tree() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	write(&source.join("target/incremental/state"), "state");
+	write(&source.join(".direnv/cache"), "cache");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		entry: vec![PathBuf::from("target"), PathBuf::from(".direnv")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(
+		report.copied,
+		[PathBuf::from("target"), PathBuf::from(".direnv")]
+	);
+	assert_eq!(
+		fs::read_to_string(destination.join("target/debug/app")).expect("copied"),
+		"binary"
+	);
+	assert!(destination.join(".direnv/cache").is_file());
+}
+
+#[test]
+fn an_existing_destination_entry_is_skipped() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "new");
+	write(&destination.join("target/debug/app"), "mine");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		entry: vec![PathBuf::from("target")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(report.skipped, [PathBuf::from("target")]);
+	assert_eq!(
+		fs::read_to_string(destination.join("target/debug/app")).expect("kept"),
+		"mine"
+	);
+}
+
+#[test]
+fn a_missing_source_entry_is_skipped() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		entry: vec![PathBuf::from("target")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(report.skipped, [PathBuf::from("target")]);
+	assert_eq!(report.copied, [] as [PathBuf; 0]);
+}
+
+#[test]
+fn an_entry_linked_from_the_link_dir_is_skipped() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	let link_dir = fixture.link_dir();
+	write(&link_dir.join("CLAUDE.md"), "declared");
+	symlink(link_dir.join("CLAUDE.md"), source.join("CLAUDE.md")).expect("link");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: Some(&link_dir),
+		entry: vec![PathBuf::from("CLAUDE.md")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(report.skipped, [PathBuf::from("CLAUDE.md")]);
+	assert!(!destination.join("CLAUDE.md").exists());
+}
+
+#[test]
+fn same_source_and_destination_copies_nothing() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	write(&source.join("target/app"), "binary");
+	let request = SeedRequest {
+		source: &source,
+		destination: &source,
+		link_dir: None,
+		entry: vec![PathBuf::from("target")],
+	};
+	assert_eq!(seed(&request).expect("seed").copied, [] as [PathBuf; 0]);
+}
+
+#[test]
+fn a_gone_destination_is_an_error() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	write(&source.join("target/app"), "binary");
+	let gone = fixture.dir.path().join("gone");
+	let request = SeedRequest {
+		source: &source,
+		destination: &gone,
+		link_dir: None,
+		entry: vec![PathBuf::from("target")],
+	};
+	assert!(seed(&request).is_err());
+}
+
+#[test]
+fn a_file_entry_is_copied_and_keeps_its_mode() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	let script = source.join("script.sh");
+	write(&script, "#!/bin/sh\n");
+	fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("mode");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		entry: vec![PathBuf::from("script.sh")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(report.copied, [PathBuf::from("script.sh")]);
+	assert_eq!(
+		fs::metadata(destination.join("script.sh"))
+			.expect("copied")
+			.permissions()
+			.mode()
+			& 0o777,
+		0o755
+	);
+}
