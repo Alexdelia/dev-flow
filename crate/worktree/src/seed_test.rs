@@ -1,11 +1,13 @@
+use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
+use lockfile::LockFile;
 use tempfile::TempDir;
 
-use crate::SeedRequest;
-use crate::seed::seed;
+use crate::observer::{Observer, SeedOutcome};
+use crate::{SeedRequest, seed};
 
 struct Fixture {
 	dir: TempDir,
@@ -37,6 +39,33 @@ impl Fixture {
 	}
 }
 
+#[derive(Debug, Default)]
+struct Recording(RefCell<Vec<String>>);
+
+impl Recording {
+	fn message(&self) -> Vec<String> {
+		self.0.borrow().clone()
+	}
+}
+
+impl Observer for Recording {
+	fn started(&self, entry: &Path) {
+		self.0
+			.borrow_mut()
+			.push(format!("start:{}", entry.display()));
+	}
+
+	fn finished(&self, entry: &Path, outcome: SeedOutcome) {
+		self.0
+			.borrow_mut()
+			.push(format!("finish:{}:{outcome:?}", entry.display()));
+	}
+
+	fn warn(&self, message: &str) {
+		self.0.borrow_mut().push(format!("warn:{message}"));
+	}
+}
+
 fn write(path: &Path, body: &str) {
 	fs::create_dir_all(path.parent().expect("parent")).expect("dir");
 	fs::write(path, body).expect("file");
@@ -48,16 +77,17 @@ fn each_entry_is_copied_with_its_tree() {
 	let source = fixture.source();
 	let destination = fixture.destination();
 	write(&source.join("target/debug/app"), "binary");
-	write(&source.join("target/incremental/state"), "state");
 	write(&source.join(".direnv/cache"), "cache");
+	let recording = Recording::default();
 	let request = SeedRequest {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("target"), PathBuf::from(".direnv")],
+		observer: &recording,
 	};
-	let report = seed(&request).expect("seed");
+	let report = seed(&request);
 	assert_eq!(
 		report.copied,
 		[PathBuf::from("target"), PathBuf::from(".direnv")]
@@ -70,25 +100,78 @@ fn each_entry_is_copied_with_its_tree() {
 }
 
 #[test]
-fn an_existing_destination_entry_is_skipped() {
+fn a_copied_file_shares_its_inode() {
 	let fixture = Fixture::new();
 	let source = fixture.source();
 	let destination = fixture.destination();
-	write(&source.join("target/debug/app"), "new");
-	write(&destination.join("target/debug/app"), "mine");
+	write(&source.join("target/debug/app"), "binary");
 	let request = SeedRequest {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
 	};
-	let report = seed(&request).expect("seed");
-	assert_eq!(report.skipped, [PathBuf::from("target")]);
+	let report = seed(&request);
+	assert_eq!(report.copied, [PathBuf::from("target")]);
 	assert_eq!(
-		fs::read_to_string(destination.join("target/debug/app")).expect("kept"),
-		"mine"
+		fs::metadata(source.join("target/debug/app"))
+			.expect("source")
+			.ino(),
+		fs::metadata(destination.join("target/debug/app"))
+			.expect("destination")
+			.ino()
 	);
+}
+
+#[test]
+fn the_cargo_target_is_locked_and_left_free() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
+	};
+	let report = seed(&request);
+	assert_eq!(report.copied, [PathBuf::from("target")]);
+	for profile in ["debug", "release"] {
+		let lock = destination.join("target").join(profile).join(".cargo-lock");
+		assert!(lock.is_file(), "{}", lock.display());
+		assert!(
+			LockFile::try_exclusive(&lock).expect("lock").is_some(),
+			"{} still held",
+			lock.display()
+		);
+	}
+}
+
+#[test]
+fn a_pruned_name_inside_the_tree_is_not_copied() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	write(&source.join("target/debug/incremental/state"), "state");
+	let prune = vec![String::from("incremental")];
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &prune,
+		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
+	};
+	let report = seed(&request);
+	assert_eq!(report.copied, [PathBuf::from("target")]);
+	assert!(!destination.join("target/debug/incremental").exists());
+	assert!(destination.join("target/debug/app").is_file());
 }
 
 #[test]
@@ -105,12 +188,69 @@ fn a_pruned_entry_is_skipped_and_the_others_copy() {
 		link_dir: None,
 		prune: &prune,
 		entry: vec![PathBuf::from("test-shots"), PathBuf::from("target")],
+		observer: &Recording::default(),
 	};
-	let report = seed(&request).expect("seed");
+	let report = seed(&request);
 	assert_eq!(report.pruned, [PathBuf::from("test-shots")]);
 	assert_eq!(report.copied, [PathBuf::from("target")]);
 	assert!(!destination.join("test-shots").exists());
 	assert!(destination.join("target/debug/app").is_file());
+}
+
+#[test]
+fn the_observer_sees_every_outcome() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	let prune = vec![String::from("test-shots")];
+	let recording = Recording::default();
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &prune,
+		entry: vec![
+			PathBuf::from("missing"),
+			PathBuf::from("test-shots"),
+			PathBuf::from("target"),
+		],
+		observer: &recording,
+	};
+	let report = seed(&request);
+	assert!(!report.any_failed());
+	assert_eq!(
+		recording.message(),
+		[
+			String::from("finish:missing:Skipped"),
+			String::from("finish:test-shots:Pruned"),
+			String::from("start:target"),
+			String::from("finish:target:Copied"),
+		]
+	);
+}
+
+#[test]
+fn an_existing_destination_entry_is_skipped() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "new");
+	write(&destination.join("target/debug/app"), "mine");
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
+	};
+	let report = seed(&request);
+	assert_eq!(report.skipped, [PathBuf::from("target")]);
+	assert_eq!(
+		fs::read_to_string(destination.join("target/debug/app")).expect("kept"),
+		"mine"
+	);
 }
 
 #[test]
@@ -124,8 +264,9 @@ fn a_missing_source_entry_is_skipped() {
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
 	};
-	let report = seed(&request).expect("seed");
+	let report = seed(&request);
 	assert_eq!(report.skipped, [PathBuf::from("target")]);
 	assert_eq!(report.copied, [] as [PathBuf; 0]);
 }
@@ -144,8 +285,9 @@ fn an_entry_linked_from_the_link_dir_is_skipped() {
 		link_dir: Some(&link_dir),
 		prune: &[],
 		entry: vec![PathBuf::from("CLAUDE.md")],
+		observer: &Recording::default(),
 	};
-	let report = seed(&request).expect("seed");
+	let report = seed(&request);
 	assert_eq!(report.skipped, [PathBuf::from("CLAUDE.md")]);
 	assert!(!destination.join("CLAUDE.md").exists());
 }
@@ -161,24 +303,34 @@ fn same_source_and_destination_copies_nothing() {
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("target")],
+		observer: &Recording::default(),
 	};
-	assert_eq!(seed(&request).expect("seed").copied, [] as [PathBuf; 0]);
+	assert_eq!(seed(&request).copied, [] as [PathBuf; 0]);
 }
 
 #[test]
-fn a_gone_destination_is_an_error() {
+fn a_gone_destination_is_reported_and_warned() {
 	let fixture = Fixture::new();
 	let source = fixture.source();
 	write(&source.join("target/app"), "binary");
 	let gone = fixture.dir.path().join("gone");
+	let recording = Recording::default();
 	let request = SeedRequest {
 		source: &source,
 		destination: &gone,
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("target")],
+		observer: &recording,
 	};
-	assert!(seed(&request).is_err());
+	let report = seed(&request);
+	assert!(report.any_failed());
+	assert_eq!(report.copied, [] as [PathBuf; 0]);
+	assert!(
+		recording.message()[0].contains("is gone, seed stopped"),
+		"{:?}",
+		recording.message()
+	);
 }
 
 #[test]
@@ -195,8 +347,9 @@ fn a_file_entry_is_copied_and_keeps_its_mode() {
 		link_dir: None,
 		prune: &[],
 		entry: vec![PathBuf::from("script.sh")],
+		observer: &Recording::default(),
 	};
-	let report = seed(&request).expect("seed");
+	let report = seed(&request);
 	assert_eq!(report.copied, [PathBuf::from("script.sh")]);
 	assert_eq!(
 		fs::metadata(destination.join("script.sh"))

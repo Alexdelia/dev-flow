@@ -6,8 +6,13 @@ mod jump;
 mod link;
 mod link_record;
 mod link_state;
+mod observer;
 mod path;
 mod seed;
+mod seed_cargo;
+mod seed_copy;
+mod seed_lock;
+mod seed_plain;
 mod seed_prune;
 
 pub use add::{AddError, AddRequest, Existing, add};
@@ -22,6 +27,7 @@ pub use link_record::{
 pub use link_state::{
 	LinkState, declared_file_list, default_link_dir, link_state_list, points_into,
 };
+pub use observer::{Observer, SILENT, SeedOutcome, Silent};
 pub use path::{PathError, path};
 pub use seed::{SeedReport, SeedRequest, seed};
 
@@ -39,6 +45,8 @@ mod link_state_test;
 mod link_test;
 #[cfg(test)]
 mod path_test;
+#[cfg(test)]
+mod seed_copy_test;
 #[cfg(test)]
 mod seed_prune_test;
 #[cfg(test)]

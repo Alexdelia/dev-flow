@@ -1,16 +1,23 @@
+use std::ffi::OsStr;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
+use clock::{Clock, SystemClock};
+
+use crate::observer::{Observer, SeedOutcome};
+use crate::seed_cargo::copy_cargo;
+use crate::seed_plain::copy_plain;
 use crate::seed_prune::entry_pruned;
 
-#[derive(Debug, Clone)]
+const CARGO_TARGET: &str = "target";
+
 pub struct SeedRequest<'a> {
 	pub source: &'a Path,
 	pub destination: &'a Path,
 	pub link_dir: Option<&'a Path>,
 	pub entry: Vec<PathBuf>,
 	pub prune: &'a [String],
+	pub observer: &'a dyn Observer,
 }
 
 #[derive(Debug, Default)]
@@ -18,41 +25,90 @@ pub struct SeedReport {
 	pub copied: Vec<PathBuf>,
 	pub skipped: Vec<PathBuf>,
 	pub pruned: Vec<PathBuf>,
+	pub failed: Vec<PathBuf>,
 }
 
-pub fn seed(request: &SeedRequest<'_>) -> io::Result<SeedReport> {
+impl SeedReport {
+	#[must_use]
+	pub const fn any_failed(&self) -> bool {
+		!self.failed.is_empty()
+	}
+}
+
+#[must_use]
+pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
 	let mut report = SeedReport::default();
 	if !request.source.is_dir() || request.source == request.destination {
-		return Ok(report);
+		return report;
 	}
 	if !request.destination.is_dir() {
-		return Err(io::Error::new(
-			io::ErrorKind::NotFound,
-			format!("{} is gone, seed stopped", request.destination.display()),
-		));
+		gone(request, &mut report);
+		return report;
 	}
+	let clock = SystemClock::start();
 	for entry in &request.entry {
+		if !request.destination.is_dir() {
+			gone(request, &mut report);
+			break;
+		}
 		if entry_pruned(entry, request.prune) {
+			request.observer.finished(entry, SeedOutcome::Pruned);
 			report.pruned.push(entry.clone());
 			continue;
 		}
 		if !seedable(request, entry) {
+			request.observer.finished(entry, SeedOutcome::Skipped);
 			report.skipped.push(entry.clone());
 			continue;
 		}
-		if !request.destination.is_dir() {
-			return Err(io::Error::new(
-				io::ErrorKind::NotFound,
-				format!("{} is gone, seed stopped", request.destination.display()),
-			));
+		request.observer.started(entry);
+		match copied(request, &clock, entry) {
+			Ok(()) => {
+				request.observer.finished(entry, SeedOutcome::Copied);
+				report.copied.push(entry.clone());
+			}
+			Err(_) if !request.destination.is_dir() => {
+				gone(request, &mut report);
+				break;
+			}
+			Err(error) => {
+				request.observer.warn(&error.to_string());
+				request.observer.finished(entry, SeedOutcome::Failed);
+				report.failed.push(entry.clone());
+			}
 		}
-		copy_tree(
-			&request.source.join(entry),
-			&request.destination.join(entry),
-		)?;
-		report.copied.push(entry.clone());
 	}
-	Ok(report)
+	report
+}
+
+fn copied(request: &SeedRequest<'_>, clock: &dyn Clock, entry: &Path) -> std::io::Result<()> {
+	let source = request.source.join(entry);
+	let destination = request.destination.join(entry);
+	if entry.file_name() == Some(OsStr::new(CARGO_TARGET)) {
+		copy_cargo(
+			clock,
+			request.destination,
+			&source,
+			&destination,
+			request.prune,
+		)
+	} else {
+		copy_plain(
+			request.observer,
+			request.destination,
+			&source,
+			&destination,
+			request.prune,
+		)
+	}
+}
+
+fn gone(request: &SeedRequest<'_>, report: &mut SeedReport) {
+	request.observer.warn(&format!(
+		"{} is gone, seed stopped",
+		request.destination.display()
+	));
+	report.failed.push(request.destination.to_path_buf());
 }
 
 fn seedable(request: &SeedRequest<'_>, entry: &Path) -> bool {
@@ -70,25 +126,15 @@ fn points_into_link_dir(link_dir: Option<&Path>, path: &Path) -> bool {
 	link_dir.is_some_and(|dir| fs::read_link(path).is_ok_and(|pointed| pointed.starts_with(dir)))
 }
 
-fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
-	let metadata = source.symlink_metadata()?;
-	if metadata.is_dir() {
-		fs::create_dir_all(destination)?;
-		for entry in fs::read_dir(source)? {
-			let entry = entry?;
-			copy_tree(&entry.path(), &destination.join(entry.file_name()))?;
-		}
-		return Ok(());
-	}
-	if let Some(parent) = destination.parent() {
-		fs::create_dir_all(parent)?;
-	}
-	link_or_copy(source, destination)
-}
-
-fn link_or_copy(source: &Path, destination: &Path) -> io::Result<()> {
-	match fs::hard_link(source, destination) {
-		Ok(()) => Ok(()),
-		Err(_) => fs::copy(source, destination).map(|_| ()),
+impl std::fmt::Debug for SeedRequest<'_> {
+	fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		formatter
+			.debug_struct("SeedRequest")
+			.field("source", &self.source)
+			.field("destination", &self.destination)
+			.field("link_dir", &self.link_dir)
+			.field("entry", &self.entry)
+			.field("prune", &self.prune)
+			.finish_non_exhaustive()
 	}
 }

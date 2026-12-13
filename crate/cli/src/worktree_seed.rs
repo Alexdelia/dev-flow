@@ -1,7 +1,8 @@
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use checkout::{Git, step};
-use worktree::{Placement, SeedRequest};
+use worktree::{Observer, Placement, SeedRequest};
 
 use crate::dispatch::{CliError, Session};
 use crate::repo_selection::{self, Selected};
@@ -29,7 +30,7 @@ pub(crate) fn link_and_seed(
 }
 
 pub(crate) fn copied(
-	session: &Session<'_>,
+	session: &mut Session<'_>,
 	selected: &Selected,
 	source: &Path,
 	destination: &Path,
@@ -39,16 +40,25 @@ pub(crate) fn copied(
 	}
 	let entry = ignored_entries(session.git, source, &selected.config.seed)?;
 	let link_dir = repo_selection::link_directory(session, &selected.name)?;
+	let warning = Warning::default();
 	let request = SeedRequest {
 		source,
 		destination,
 		link_dir: link_dir.as_deref(),
 		entry,
 		prune: &selected.config.prune,
+		observer: &warning,
 	};
-	let _report = worktree::seed(&request).map_err(|error| {
-		CliError::failure(format!("cannot seed {}: {error}", destination.display()))
-	})?;
+	let report = worktree::seed(&request);
+	for message in warning.into_message() {
+		session.warned(&message)?;
+	}
+	if report.any_failed() {
+		return Err(CliError::failure(format!(
+			"cannot seed {}",
+			destination.display()
+		)));
+	}
 	Ok(())
 }
 
@@ -115,6 +125,21 @@ pub(crate) fn entry_list(stdout: &str, seed: &[String]) -> Vec<PathBuf> {
 		.map(PathBuf::from)
 		.filter(|entry| seed.iter().any(|seed| entry.starts_with(seed)))
 		.collect()
+}
+
+#[derive(Debug, Default)]
+struct Warning(RefCell<Vec<String>>);
+
+impl Warning {
+	fn into_message(self) -> Vec<String> {
+		self.0.into_inner()
+	}
+}
+
+impl Observer for Warning {
+	fn warn(&self, message: &str) {
+		self.0.borrow_mut().push(message.to_owned());
+	}
 }
 
 const fn placement(placement: Placement) -> &'static str {

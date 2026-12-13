@@ -230,6 +230,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-core-lockfile"
+version = "0.1.0"
+source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+dependencies = [
+ "cli-core-clock",
+ "rustix",
+]
+
+[[package]]
 name = "cli-core-log-filter"
 version = "0.1.0"
 source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
@@ -366,7 +375,10 @@ dependencies = [
 name = "dev-flow-worktree"
 version = "0.1.0"
 dependencies = [
+ "cli-core-clock",
+ "cli-core-lockfile",
  "dev-flow-checkout",
+ "rustix",
  "tempfile",
 ]
 
