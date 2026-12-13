@@ -1,5 +1,6 @@
 mod branch_dir;
 mod checkout;
+mod git;
 mod git_dir;
 mod git_dir_of;
 mod ref_store;
@@ -8,6 +9,7 @@ mod worktree;
 
 pub use branch_dir::dir_name;
 pub use checkout::Checkout;
+pub use git::{Git, GitError, GitOutput, step};
 pub use git_dir_of::git_dir_of;
 pub use worktree::Worktree;
 

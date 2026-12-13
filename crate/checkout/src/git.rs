@@ -35,7 +35,7 @@ impl GitError {
 	}
 }
 
-pub(crate) fn step(
+pub fn step(
 	git: &dyn Git,
 	directory: &Path,
 	argument: &[&str],

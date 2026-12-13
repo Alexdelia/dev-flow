@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::git::{Git, GitError, step};
+use checkout::{Git, GitError, step};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Existing {

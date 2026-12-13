@@ -1,7 +1,7 @@
 mod add;
 mod cwd_file;
 mod delete;
-mod git;
+
 mod jump;
 mod link;
 mod link_record;
@@ -10,8 +10,8 @@ mod path;
 mod seed;
 
 pub use add::{AddError, AddRequest, Existing, add};
+pub use checkout::{Git, GitError, GitOutput};
 pub use delete::{DeleteError, DeleteRequest, delete};
-pub use git::{Git, GitError, GitOutput};
 pub use jump::{JumpError, JumpRequest, Picker, jump};
 pub use link::{LinkItem, LinkReport, Placement, link_into};
 pub use link_record::{

@@ -126,6 +126,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dev-flow-repo"
+version = "0.1.0"
+dependencies = [
+ "dev-flow-checkout",
+ "tempfile",
+]
+
+[[package]]
 name = "dev-flow-repo-list"
 version = "0.1.0"
 dependencies = [

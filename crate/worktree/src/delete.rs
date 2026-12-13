@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::git::{Git, GitError, GitOutput, step};
+use checkout::{Git, GitError, GitOutput, step};
 
 pub struct DeleteRequest<'a> {
 	pub git: &'a dyn Git,
