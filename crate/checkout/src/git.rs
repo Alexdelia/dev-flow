@@ -1,5 +1,5 @@
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default)]
 pub struct GitOutput {
@@ -8,21 +8,26 @@ pub struct GitOutput {
 	pub stderr: String,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct GitStep<'a> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GitStep {
 	pub name: &'static str,
-	pub argument: &'a [&'a str],
+	pub directory: PathBuf,
+	pub argument: Vec<String>,
 }
 
-impl<'a> GitStep<'a> {
+impl GitStep {
 	#[must_use]
-	pub const fn new(name: &'static str, argument: &'a [&'a str]) -> Self {
-		Self { name, argument }
+	pub fn new(directory: &Path, name: &'static str, argument: &[&str]) -> Self {
+		Self {
+			name,
+			directory: directory.to_path_buf(),
+			argument: argument.iter().map(|item| (*item).to_owned()).collect(),
+		}
 	}
 }
 
 pub trait Git {
-	fn run(&self, directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput>;
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput>;
 }
 
 #[derive(Debug)]
@@ -48,12 +53,8 @@ impl GitError {
 	}
 }
 
-pub fn step(
-	git: &dyn Git,
-	directory: &Path,
-	git_step: &GitStep<'_>,
-) -> Result<GitOutput, GitError> {
-	let output = git.run(directory, git_step).map_err(GitError::Spawn)?;
+pub fn step(git: &dyn Git, git_step: &GitStep) -> Result<GitOutput, GitError> {
+	let output = git.run(git_step).map_err(GitError::Spawn)?;
 	if output.passed {
 		Ok(output)
 	} else {

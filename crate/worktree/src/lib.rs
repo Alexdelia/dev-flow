@@ -15,9 +15,12 @@ mod seed_lock;
 mod seed_plain;
 mod seed_prune;
 
-pub use add::{AddError, AddRequest, Existing, FetchMode, add};
+pub use add::{AddError, AddRequest, Existing, FetchMode, add, step_list as add_step_list};
 pub use checkout::{Git, GitError, GitOutput};
-pub use delete::{DeleteError, DeleteRequest, delete};
+pub use delete::{
+	DeleteError, DeleteRequest, branch_step, check_step_list, delete, removal_step,
+	step_list as delete_step_list, verdict,
+};
 pub use jump::{JumpError, JumpRequest, Picker, jump};
 pub use link::{LinkItem, LinkReport, Placement, link_into};
 pub use link_record::{

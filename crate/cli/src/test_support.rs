@@ -161,13 +161,8 @@ impl FakeGit {
 }
 
 impl Git for FakeGit {
-	fn run(&self, _directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
-		self.call.borrow_mut().push(
-			step.argument
-				.iter()
-				.map(|item| (*item).to_owned())
-				.collect(),
-		);
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
+		self.call.borrow_mut().push(step.argument.clone());
 		let mut output = self.output.borrow_mut();
 		Ok(output.pop_front().unwrap_or_else(|| Self::passed("")))
 	}

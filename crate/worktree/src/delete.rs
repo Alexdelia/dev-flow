@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use checkout::{Git, GitError, GitOutput, GitStep, step};
 
 pub struct DeleteRequest<'a> {
-	pub git: &'a dyn Git,
 	pub git_dir: &'a Path,
 	pub worktree: &'a Path,
 	pub branch: &'a str,
@@ -39,75 +38,95 @@ impl DeleteError {
 	}
 }
 
-pub fn delete(request: &DeleteRequest<'_>) -> Result<(), DeleteError> {
+pub fn delete(git: &dyn Git, request: &DeleteRequest<'_>) -> Result<(), DeleteError> {
 	if request.branch == request.default_branch {
 		return Err(DeleteError::DefaultBranch(request.branch.to_owned()));
 	}
-	if !request.force {
-		if dirty(request).map_err(DeleteError::Git)? {
-			return Err(DeleteError::Dirty(request.worktree.to_path_buf()));
-		}
-		let count = unpushed(request).map_err(DeleteError::Git)?;
-		if count > 0 {
-			return Err(DeleteError::Unpushed {
-				branch: request.branch.to_owned(),
-				count,
-			});
-		}
+	let mut check = Vec::new();
+	for git_step in check_step_list(request) {
+		check.push(step(git, &git_step).map_err(DeleteError::Git)?);
 	}
-	remove_worktree(request).map_err(DeleteError::Git)?;
-	remove_branch(request).map_err(DeleteError::Git)
+	verdict(request, &check)?;
+	let _ = step(git, &removal_step(request)).map_err(DeleteError::Git)?;
+	let output = git
+		.run(&branch_step(request))
+		.map_err(|error| DeleteError::Git(GitError::Spawn(error)))?;
+	accept_missing(output, request.branch).map_err(DeleteError::Git)
 }
 
-fn dirty(request: &DeleteRequest<'_>) -> Result<bool, GitError> {
-	step(
-		request.git,
-		request.worktree,
-		&GitStep::new("status", &["status", "--porcelain"]),
+#[must_use]
+pub fn check_step_list(request: &DeleteRequest<'_>) -> Vec<GitStep> {
+	if request.force {
+		return Vec::new();
+	}
+	vec![status_step(request), rev_list_step(request)]
+}
+
+pub fn verdict(request: &DeleteRequest<'_>, check: &[GitOutput]) -> Result<(), DeleteError> {
+	if request.branch == request.default_branch {
+		return Err(DeleteError::DefaultBranch(request.branch.to_owned()));
+	}
+	if request.force {
+		return Ok(());
+	}
+	if check
+		.first()
+		.is_some_and(|output| !output.stdout.trim().is_empty())
+	{
+		return Err(DeleteError::Dirty(request.worktree.to_path_buf()));
+	}
+	let count = check
+		.get(1)
+		.map_or(0, |output| output.stdout.trim().parse().unwrap_or(0));
+	if count > 0 {
+		return Err(DeleteError::Unpushed {
+			branch: request.branch.to_owned(),
+			count,
+		});
+	}
+	Ok(())
+}
+
+#[must_use]
+pub fn step_list(request: &DeleteRequest<'_>) -> Vec<GitStep> {
+	vec![removal_step(request), branch_step(request)]
+}
+
+#[must_use]
+pub fn removal_step(request: &DeleteRequest<'_>) -> GitStep {
+	let directory = request.worktree.to_string_lossy();
+	GitStep::new(
+		request.git_dir,
+		"worktree remove",
+		&["worktree", "remove", "--force", &directory],
 	)
-	.map(|output| !output.stdout.trim().is_empty())
 }
 
-fn unpushed(request: &DeleteRequest<'_>) -> Result<u64, GitError> {
+#[must_use]
+pub fn branch_step(request: &DeleteRequest<'_>) -> GitStep {
+	GitStep::new(
+		request.git_dir,
+		"branch --delete",
+		&["branch", "--delete", "--force", request.branch],
+	)
+}
+
+fn status_step(request: &DeleteRequest<'_>) -> GitStep {
+	GitStep::new(request.worktree, "status", &["status", "--porcelain"])
+}
+
+fn rev_list_step(request: &DeleteRequest<'_>) -> GitStep {
 	let upstream = if request.tracks_origin {
 		format!("origin/{}", request.branch)
 	} else {
 		request.default_branch.to_owned()
 	};
 	let range = format!("{upstream}..{}", request.branch);
-	let output = step(
-		request.git,
+	GitStep::new(
 		request.git_dir,
-		&GitStep::new("rev-list", &["rev-list", "--count", &range]),
-	)?;
-	Ok(output.stdout.trim().parse().unwrap_or(0))
-}
-
-fn remove_worktree(request: &DeleteRequest<'_>) -> Result<(), GitError> {
-	let directory = request.worktree.to_string_lossy();
-	step(
-		request.git,
-		request.git_dir,
-		&GitStep::new(
-			"worktree remove",
-			&["worktree", "remove", "--force", &directory],
-		),
+		"rev-list",
+		&["rev-list", "--count", &range],
 	)
-	.map(|_| ())
-}
-
-fn remove_branch(request: &DeleteRequest<'_>) -> Result<(), GitError> {
-	let output = request
-		.git
-		.run(
-			request.git_dir,
-			&GitStep::new(
-				"branch --delete",
-				&["branch", "--delete", "--force", request.branch],
-			),
-		)
-		.map_err(GitError::Spawn)?;
-	accept_missing(output, request.branch)
 }
 
 fn accept_missing(output: GitOutput, branch: &str) -> Result<(), GitError> {

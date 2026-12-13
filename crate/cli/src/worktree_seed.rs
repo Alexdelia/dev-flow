@@ -112,7 +112,7 @@ fn ignored_entries(
 	source: &Path,
 	seed: &[String],
 ) -> Result<Vec<PathBuf>, CliError> {
-	let output = step(git, source, &GitStep::new("ls-files", &LISTING_ARGUMENT))
+	let output = step(git, &GitStep::new(source, "ls-files", &LISTING_ARGUMENT))
 		.map_err(|error| CliError::failure(error.reason()))?;
 	Ok(entry_list(&output.stdout, seed))
 }

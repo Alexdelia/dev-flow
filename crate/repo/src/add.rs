@@ -56,8 +56,8 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	let bare_text = bare.to_string_lossy();
 	let _ = step(
 		request.git,
-		request.root,
 		&GitStep::new(
+			request.root,
 			"clone --bare",
 			&["clone", "--bare", request.url, &bare_text],
 		),
@@ -72,8 +72,8 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 		.map_err(|error| AddError::Io(error, request.root.join(GIT_FILE)))?;
 	let _ = step(
 		request.git,
-		&bare,
 		&GitStep::new(
+			&bare,
 			"config remote.origin.fetch",
 			&["config", "remote.origin.fetch", FETCH_REFSPEC],
 		),
@@ -81,8 +81,8 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	.map_err(AddError::Git)?;
 	let _ = step(
 		request.git,
-		&bare,
 		&GitStep::new(
+			&bare,
 			"worktree add",
 			&["worktree", "add", &main_text(request.root)],
 		),
@@ -98,8 +98,8 @@ fn main_text(root: &Path) -> String {
 fn object_format(request: &AddRequest<'_>, bare: &Path) -> Result<String, GitError> {
 	step(
 		request.git,
-		bare,
 		&GitStep::new(
+			bare,
 			"rev-parse --show-object-format",
 			&["rev-parse", "--show-object-format"],
 		),

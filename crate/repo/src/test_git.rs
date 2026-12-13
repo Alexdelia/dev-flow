@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::io;
-use std::path::Path;
 
 use checkout::{Git, GitOutput, GitStep};
 
@@ -40,13 +39,8 @@ impl FakeGit {
 }
 
 impl Git for FakeGit {
-	fn run(&self, _directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
-		self.call.borrow_mut().push(
-			step.argument
-				.iter()
-				.map(|item| (*item).to_owned())
-				.collect(),
-		);
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
+		self.call.borrow_mut().push(step.argument.clone());
 		let mut output = self.output.borrow_mut();
 		if output.is_empty() {
 			return Ok(Self::passed(""));

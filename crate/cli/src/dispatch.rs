@@ -167,9 +167,9 @@ struct ProcessGit<'a> {
 }
 
 impl Git for ProcessGit<'_> {
-	fn run(&self, directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
-		let program = Program::new("git", directory)
-			.arg_list(step.argument)
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
+		let program = Program::new("git", &step.directory)
+			.arg_list(step.argument.iter().map(String::as_str))
 			.capture_stdout()
 			.capture_stderr_apart();
 		let ended = self

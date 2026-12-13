@@ -392,7 +392,7 @@ fn delete_refuses_a_dirty_worktree_without_force() {
 	);
 	assert_eq!(exit, Exit::Usage);
 	assert!(err(&captured).contains("uncommitted changes"));
-	assert_eq!(sandbox.git.command_list().len(), 1);
+	assert_eq!(sandbox.git.command_list().len(), 2);
 }
 
 #[test]

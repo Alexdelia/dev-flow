@@ -51,7 +51,6 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		.new
 		.then(|| args.start.as_deref().unwrap_or(&default_branch));
 	let request = AddRequest {
-		git: session.git,
 		git_dir: selected.checkout.git_dir(),
 		branch: &branch,
 		directory: &directory,
@@ -60,9 +59,8 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		has_remote_branch,
 		existing,
 		fetch: FetchMode::Strict,
-		observer: &worktree::SILENT,
 	};
-	worktree::add(&request).map_err(|error| CliError::failure(error.reason()))?;
+	worktree::add(session.git, &request).map_err(|error| CliError::failure(error.reason()))?;
 	let source_branch = start.unwrap_or(&default_branch);
 	link_and_seed(session, &selected, &directory, source_branch)?;
 	record_cwd(args.cwd_file.as_deref(), Some(&directory))?;
@@ -104,7 +102,6 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 		.and_then(|cwd| selected.checkout.active(cwd))
 		.is_some_and(|worktree| worktree.path == directory);
 	let request = DeleteRequest {
-		git: session.git,
 		git_dir: selected.checkout.git_dir(),
 		worktree: &directory,
 		branch: &branch,
@@ -112,7 +109,7 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 		force: args.force,
 		tracks_origin,
 	};
-	worktree::delete(&request).map_err(|error| match &error {
+	worktree::delete(session.git, &request).map_err(|error| match &error {
 		DeleteError::Git(_) => CliError::failure(error.reason()),
 		DeleteError::DefaultBranch(_) | DeleteError::Dirty(_) | DeleteError::Unpushed { .. } => {
 			CliError::usage(error.reason())
