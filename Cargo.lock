@@ -139,6 +139,7 @@ dependencies = [
 name = "dev-flow-worktree"
 version = "0.1.0"
 dependencies = [
+ "dev-flow-checkout",
  "tempfile",
 ]
 

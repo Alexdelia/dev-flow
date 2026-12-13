@@ -8,6 +8,9 @@ publish.workspace = true
 [lib]
 name = "worktree"
 
+[dependencies]
+checkout.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
 
