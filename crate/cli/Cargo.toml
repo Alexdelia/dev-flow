@@ -1,0 +1,19 @@
+[package]
+name = "dev-flow-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "cli"
+
+[[bin]]
+name = "dev-flow"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+
+[lints]
+workspace = true

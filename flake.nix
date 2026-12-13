@@ -1,0 +1,83 @@
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    crane.url = "github:ipetkov/crane";
+
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      nixpkgs,
+      git-hooks,
+      treefmt-nix,
+      crane,
+      rust-overlay,
+      ...
+    }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      rustBin = rust-overlay.lib.mkRustBin { } pkgs;
+      toolchain = rustBin.fromRustupToolchainFile ./dx/rust/rust-toolchain.toml;
+      craneLib = (crane.mkLib pkgs).overrideToolchain (_: toolchain);
+      src = pkgs.lib.cleanSourceWith {
+        src = ./.;
+        filter = path: type: (craneLib.filterCargoSources path type);
+        name = "source";
+      };
+      format = treefmt-nix.lib.evalModule pkgs {
+        imports = [ ./dx/format/treefmt.nix ];
+        programs.rustfmt.package = toolchain;
+      };
+      treefmt = format.config.build.wrapper;
+      hook = import ./dx/hook {
+        inherit git-hooks pkgs treefmt;
+        src = ./.;
+      };
+      rustCheck = import ./dx/rust/check.nix { inherit craneLib src; };
+      build = {
+        inherit src;
+        strictDeps = true;
+        pname = "dev-flow";
+      };
+      devShell = import ./dx/nix/shell.nix {
+        inherit pkgs hook;
+        packageList = [
+          toolchain
+          pkgs.cargo-deny
+          pkgs.cargo-nextest
+          pkgs.ripgrep
+        ];
+      };
+    in
+    {
+      formatter.${system} = treefmt;
+
+      packages.${system}.default = craneLib.buildPackage (
+        build // { cargoArtifacts = craneLib.buildDepsOnly build; }
+      );
+
+      devShells.${system}.default = devShell;
+
+      checks.${system} = {
+        pre-commit = hook;
+        inherit (rustCheck) clippy deny;
+        treefmt = format.config.build.check ./.;
+      };
+    };
+}
