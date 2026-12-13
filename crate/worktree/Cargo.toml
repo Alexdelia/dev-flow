@@ -1,0 +1,15 @@
+[package]
+name = "dev-flow-worktree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "worktree"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
