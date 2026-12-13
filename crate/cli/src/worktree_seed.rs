@@ -44,6 +44,7 @@ pub(crate) fn copied(
 		destination,
 		link_dir: link_dir.as_deref(),
 		entry,
+		prune: &selected.config.prune,
 	};
 	let _report = worktree::seed(&request).map_err(|error| {
 		CliError::failure(format!("cannot seed {}: {error}", destination.display()))

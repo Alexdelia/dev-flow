@@ -15,6 +15,7 @@ fn repo_defaults_are_main_tracked_and_hooked() {
 	assert!(repo.hook);
 	assert_eq!(repo.link, std::collections::BTreeMap::new());
 	assert_eq!(repo.seed, [] as [String; 0]);
+	assert_eq!(repo.prune, [] as [String; 0]);
 	assert_eq!(repo.layout, Layout::Bare);
 }
 
@@ -53,6 +54,20 @@ fn link_and_seed_parse() {
 		Some(Some("/nix/store/agents.md"))
 	);
 	assert_eq!(nixconf.seed, ["target"]);
+}
+
+#[test]
+fn prune_parses() {
+	let text = r#"{
+		"version": 1,
+		"root": [],
+		"repo": { "x": { "layout": "bare", "prune": ["documents", "*-shots"] } }
+	}"#;
+	let list = RepoList::parse(text).expect("pruned list");
+	assert_eq!(
+		list.repo("x").expect("repo").prune,
+		["documents", "*-shots"]
+	);
 }
 
 #[test]

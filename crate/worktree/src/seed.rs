@@ -2,18 +2,22 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::seed_prune::entry_pruned;
+
 #[derive(Debug, Clone)]
 pub struct SeedRequest<'a> {
 	pub source: &'a Path,
 	pub destination: &'a Path,
 	pub link_dir: Option<&'a Path>,
 	pub entry: Vec<PathBuf>,
+	pub prune: &'a [String],
 }
 
 #[derive(Debug, Default)]
 pub struct SeedReport {
 	pub copied: Vec<PathBuf>,
 	pub skipped: Vec<PathBuf>,
+	pub pruned: Vec<PathBuf>,
 }
 
 pub fn seed(request: &SeedRequest<'_>) -> io::Result<SeedReport> {
@@ -28,6 +32,10 @@ pub fn seed(request: &SeedRequest<'_>) -> io::Result<SeedReport> {
 		));
 	}
 	for entry in &request.entry {
+		if entry_pruned(entry, request.prune) {
+			report.pruned.push(entry.clone());
+			continue;
+		}
 		if !seedable(request, entry) {
 			report.skipped.push(entry.clone());
 			continue;

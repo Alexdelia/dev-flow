@@ -27,6 +27,8 @@ pub struct RepoConfig {
 	pub link: BTreeMap<String, PathBuf>,
 	#[serde(default)]
 	pub seed: Vec<String>,
+	#[serde(default)]
+	pub prune: Vec<String>,
 	#[serde(default = "hook_enabled")]
 	pub hook: bool,
 }

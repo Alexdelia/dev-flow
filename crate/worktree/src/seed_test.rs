@@ -54,6 +54,7 @@ fn each_entry_is_copied_with_its_tree() {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("target"), PathBuf::from(".direnv")],
 	};
 	let report = seed(&request).expect("seed");
@@ -79,6 +80,7 @@ fn an_existing_destination_entry_is_skipped() {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("target")],
 	};
 	let report = seed(&request).expect("seed");
@@ -90,6 +92,28 @@ fn an_existing_destination_entry_is_skipped() {
 }
 
 #[test]
+fn a_pruned_entry_is_skipped_and_the_others_copy() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("test-shots/a"), "shot");
+	write(&source.join("target/debug/app"), "binary");
+	let prune = vec![String::from("test-shots")];
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &prune,
+		entry: vec![PathBuf::from("test-shots"), PathBuf::from("target")],
+	};
+	let report = seed(&request).expect("seed");
+	assert_eq!(report.pruned, [PathBuf::from("test-shots")]);
+	assert_eq!(report.copied, [PathBuf::from("target")]);
+	assert!(!destination.join("test-shots").exists());
+	assert!(destination.join("target/debug/app").is_file());
+}
+
+#[test]
 fn a_missing_source_entry_is_skipped() {
 	let fixture = Fixture::new();
 	let source = fixture.source();
@@ -98,6 +122,7 @@ fn a_missing_source_entry_is_skipped() {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("target")],
 	};
 	let report = seed(&request).expect("seed");
@@ -117,6 +142,7 @@ fn an_entry_linked_from_the_link_dir_is_skipped() {
 		source: &source,
 		destination: &destination,
 		link_dir: Some(&link_dir),
+		prune: &[],
 		entry: vec![PathBuf::from("CLAUDE.md")],
 	};
 	let report = seed(&request).expect("seed");
@@ -133,6 +159,7 @@ fn same_source_and_destination_copies_nothing() {
 		source: &source,
 		destination: &source,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("target")],
 	};
 	assert_eq!(seed(&request).expect("seed").copied, [] as [PathBuf; 0]);
@@ -148,6 +175,7 @@ fn a_gone_destination_is_an_error() {
 		source: &source,
 		destination: &gone,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("target")],
 	};
 	assert!(seed(&request).is_err());
@@ -165,6 +193,7 @@ fn a_file_entry_is_copied_and_keeps_its_mode() {
 		source: &source,
 		destination: &destination,
 		link_dir: None,
+		prune: &[],
 		entry: vec![PathBuf::from("script.sh")],
 	};
 	let report = seed(&request).expect("seed");

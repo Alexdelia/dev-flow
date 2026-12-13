@@ -17,6 +17,7 @@ fn list(root: Vec<RootConfig>) -> RepoList {
 				default_branch: String::from("main"),
 				link: std::collections::BTreeMap::new(),
 				seed: Vec::new(),
+				prune: Vec::new(),
 				hook: true,
 			},
 		)]),

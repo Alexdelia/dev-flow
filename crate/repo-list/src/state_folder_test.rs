@@ -18,6 +18,7 @@ fn list(root: RootConfig) -> RepoList {
 				default_branch: String::from("main"),
 				link: BTreeMap::new(),
 				seed: Vec::new(),
+				prune: Vec::new(),
 				hook: true,
 			},
 		)]),

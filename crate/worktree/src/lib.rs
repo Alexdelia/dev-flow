@@ -8,6 +8,7 @@ mod link_record;
 mod link_state;
 mod path;
 mod seed;
+mod seed_prune;
 
 pub use add::{AddError, AddRequest, Existing, add};
 pub use checkout::{Git, GitError, GitOutput};
@@ -38,6 +39,8 @@ mod link_state_test;
 mod link_test;
 #[cfg(test)]
 mod path_test;
+#[cfg(test)]
+mod seed_prune_test;
 #[cfg(test)]
 mod seed_test;
 #[cfg(test)]
