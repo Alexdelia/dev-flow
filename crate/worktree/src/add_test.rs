@@ -1,9 +1,20 @@
 use std::path::Path;
 
-use crate::add::{AddError, AddRequest, Existing, add};
+use crate::SILENT;
+use crate::add::{AddError, AddRequest, Existing, FetchMode, add};
+use crate::observer::Observer;
 use crate::test_git::FakeGit;
 
 fn request<'a>(git: &'a FakeGit, directory: &'a Path) -> AddRequest<'a> {
+	request_with(git, directory, FetchMode::Strict, &SILENT)
+}
+
+fn request_with<'a>(
+	git: &'a FakeGit,
+	directory: &'a Path,
+	fetch: FetchMode,
+	observer: &'a dyn Observer,
+) -> AddRequest<'a> {
 	AddRequest {
 		git,
 		git_dir: Path::new("/root/.bare"),
@@ -13,6 +24,17 @@ fn request<'a>(git: &'a FakeGit, directory: &'a Path) -> AddRequest<'a> {
 		default_branch: "main",
 		has_remote_branch: false,
 		existing: Existing::None,
+		fetch,
+		observer,
+	}
+}
+
+#[derive(Debug, Default)]
+struct Recording(std::cell::RefCell<Vec<String>>);
+
+impl Observer for Recording {
+	fn warn(&self, message: &str) {
+		self.0.borrow_mut().push(message.to_owned());
 	}
 }
 
@@ -109,6 +131,33 @@ fn a_failed_fetch_names_the_step() {
 	let directory = Path::new("/root/feature-x");
 	let error = add(&request(&git, directory)).expect_err("fetch");
 	assert_eq!(error.reason(), "git fetch failed: no remote");
+}
+
+#[test]
+fn every_git_call_carries_its_name() {
+	let git = FakeGit::new(Vec::new());
+	let directory = Path::new("/root/feature-x");
+	let mut add_request = request(&git, directory);
+	add_request.has_remote_branch = true;
+	add(&add_request).expect("add");
+	assert_eq!(
+		git.name_list(),
+		["fetch", "worktree add", "branch --set-upstream-to"]
+	);
+}
+
+#[test]
+fn a_tolerant_fetch_warns_and_goes_on() {
+	let git = FakeGit::new(vec![FakeGit::failed("no remote")]);
+	let recording = Recording::default();
+	let directory = Path::new("/root/feature-x");
+	let add_request = request_with(&git, directory, FetchMode::Tolerant, &recording);
+	add(&add_request).expect("add");
+	assert_eq!(
+		recording.0.into_inner(),
+		[String::from("git fetch failed: no remote")]
+	);
+	assert_eq!(git.command_list().len(), 2);
 }
 
 #[test]

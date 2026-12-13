@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use checkout::{Git, GitError, step};
+use checkout::{Git, GitError, GitStep, step};
 
 const BARE_DIR: &str = ".bare";
 const GIT_FILE: &str = ".git";
@@ -57,8 +57,10 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	let _ = step(
 		request.git,
 		request.root,
-		&["clone", "--bare", request.url, &bare_text],
-		"clone --bare",
+		&GitStep::new(
+			"clone --bare",
+			&["clone", "--bare", request.url, &bare_text],
+		),
 	)
 	.map_err(AddError::Git)?;
 	let format = object_format(request, &bare).map_err(AddError::Git)?;
@@ -71,15 +73,19 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	let _ = step(
 		request.git,
 		&bare,
-		&["config", "remote.origin.fetch", FETCH_REFSPEC],
-		"config remote.origin.fetch",
+		&GitStep::new(
+			"config remote.origin.fetch",
+			&["config", "remote.origin.fetch", FETCH_REFSPEC],
+		),
 	)
 	.map_err(AddError::Git)?;
 	let _ = step(
 		request.git,
 		&bare,
-		&["worktree", "add", &main_text(request.root)],
-		"worktree add",
+		&GitStep::new(
+			"worktree add",
+			&["worktree", "add", &main_text(request.root)],
+		),
 	)
 	.map_err(AddError::Git)?;
 	Ok(request.root.join(MAIN_DIR))
@@ -93,8 +99,10 @@ fn object_format(request: &AddRequest<'_>, bare: &Path) -> Result<String, GitErr
 	step(
 		request.git,
 		bare,
-		&["rev-parse", "--show-object-format"],
-		"rev-parse --show-object-format",
+		&GitStep::new(
+			"rev-parse --show-object-format",
+			&["rev-parse", "--show-object-format"],
+		),
 	)
 	.map(|output| output.stdout.trim().to_owned())
 }

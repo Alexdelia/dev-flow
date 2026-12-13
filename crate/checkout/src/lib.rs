@@ -9,7 +9,7 @@ mod worktree;
 
 pub use branch_dir::dir_name;
 pub use checkout::Checkout;
-pub use git::{Git, GitError, GitOutput, step};
+pub use git::{Git, GitError, GitOutput, GitStep, step};
 pub use git_dir_of::git_dir_of;
 pub use worktree::Worktree;
 

@@ -1,12 +1,21 @@
 use std::path::{Path, PathBuf};
 
-use checkout::{Git, GitError, step};
+use checkout::{Git, GitError, GitStep, step};
+
+use crate::Observer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Existing {
 	None,
 	SameBranch,
 	OtherBranch,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FetchMode {
+	#[default]
+	Strict,
+	Tolerant,
 }
 
 pub struct AddRequest<'a> {
@@ -18,6 +27,8 @@ pub struct AddRequest<'a> {
 	pub default_branch: &'a str,
 	pub has_remote_branch: bool,
 	pub existing: Existing,
+	pub fetch: FetchMode,
+	pub observer: &'a dyn Observer,
 }
 
 #[derive(Debug)]
@@ -53,13 +64,18 @@ pub fn add(request: &AddRequest<'_>) -> Result<(), AddError> {
 }
 
 fn fetch(request: &AddRequest<'_>) -> Result<(), GitError> {
-	step(
+	match step(
 		request.git,
 		request.git_dir,
-		&["fetch", "--prune", "--quiet"],
-		"fetch",
-	)
-	.map(|_| ())
+		&GitStep::new("fetch", &["fetch", "--prune", "--quiet"]),
+	) {
+		Ok(_) => Ok(()),
+		Err(error) if request.fetch == FetchMode::Tolerant => {
+			request.observer.warn(&error.reason());
+			Ok(())
+		}
+		Err(error) => Err(error),
+	}
 }
 
 fn checkout_remote_branch(request: &AddRequest<'_>) -> Result<(), GitError> {
@@ -69,14 +85,18 @@ fn checkout_remote_branch(request: &AddRequest<'_>) -> Result<(), GitError> {
 	let _ = step(
 		request.git,
 		request.git_dir,
-		&["worktree", "add", "-B", request.branch, &directory, &remote],
-		"worktree add",
+		&GitStep::new(
+			"worktree add",
+			&["worktree", "add", "-B", request.branch, &directory, &remote],
+		),
 	)?;
 	step(
 		request.git,
 		request.git_dir,
-		&["branch", &upstream, request.branch],
-		"branch --set-upstream-to",
+		&GitStep::new(
+			"branch --set-upstream-to",
+			&["branch", &upstream, request.branch],
+		),
 	)
 	.map(|_| ())
 }
@@ -87,8 +107,10 @@ fn create_branch(request: &AddRequest<'_>) -> Result<(), GitError> {
 	step(
 		request.git,
 		request.git_dir,
-		&["worktree", "add", "-b", request.branch, &directory, start],
-		"worktree add",
+		&GitStep::new(
+			"worktree add",
+			&["worktree", "add", "-b", request.branch, &directory, start],
+		),
 	)
 	.map(|_| ())
 }
@@ -104,6 +126,7 @@ impl std::fmt::Debug for AddRequest<'_> {
 			.field("default_branch", &self.default_branch)
 			.field("has_remote_branch", &self.has_remote_branch)
 			.field("existing", &self.existing)
+			.field("fetch", &self.fetch)
 			.finish_non_exhaustive()
 	}
 }

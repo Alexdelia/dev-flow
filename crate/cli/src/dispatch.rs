@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use app::{Context, Exit};
-use checkout::{Git, GitOutput};
+use checkout::{Git, GitOutput, GitStep};
 use clock::SystemClock;
 use exec::bare_run;
 use proc::{Program, Runner};
@@ -167,9 +167,9 @@ struct ProcessGit<'a> {
 }
 
 impl Git for ProcessGit<'_> {
-	fn run(&self, directory: &Path, argument: &[&str]) -> io::Result<GitOutput> {
+	fn run(&self, directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
 		let program = Program::new("git", directory)
-			.arg_list(argument)
+			.arg_list(step.argument)
 			.capture_stdout()
 			.capture_stderr_apart();
 		let ended = self

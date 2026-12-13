@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use checkout::{Git, step};
+use checkout::{Git, GitStep, step};
 use worktree::{Observer, Placement, SeedRequest};
 
 use crate::dispatch::{CliError, Session};
@@ -112,7 +112,7 @@ fn ignored_entries(
 	source: &Path,
 	seed: &[String],
 ) -> Result<Vec<PathBuf>, CliError> {
-	let output = step(git, source, &LISTING_ARGUMENT, "ls-files")
+	let output = step(git, source, &GitStep::new("ls-files", &LISTING_ARGUMENT))
 		.map_err(|error| CliError::failure(error.reason()))?;
 	Ok(entry_list(&output.stdout, seed))
 }

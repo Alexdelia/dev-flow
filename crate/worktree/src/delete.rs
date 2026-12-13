@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use checkout::{Git, GitError, GitOutput, step};
+use checkout::{Git, GitError, GitOutput, GitStep, step};
 
 pub struct DeleteRequest<'a> {
 	pub git: &'a dyn Git,
@@ -63,8 +63,7 @@ fn dirty(request: &DeleteRequest<'_>) -> Result<bool, GitError> {
 	step(
 		request.git,
 		request.worktree,
-		&["status", "--porcelain"],
-		"status",
+		&GitStep::new("status", &["status", "--porcelain"]),
 	)
 	.map(|output| !output.stdout.trim().is_empty())
 }
@@ -79,8 +78,7 @@ fn unpushed(request: &DeleteRequest<'_>) -> Result<u64, GitError> {
 	let output = step(
 		request.git,
 		request.git_dir,
-		&["rev-list", "--count", &range],
-		"rev-list",
+		&GitStep::new("rev-list", &["rev-list", "--count", &range]),
 	)?;
 	Ok(output.stdout.trim().parse().unwrap_or(0))
 }
@@ -90,8 +88,10 @@ fn remove_worktree(request: &DeleteRequest<'_>) -> Result<(), GitError> {
 	step(
 		request.git,
 		request.git_dir,
-		&["worktree", "remove", "--force", &directory],
-		"worktree remove",
+		&GitStep::new(
+			"worktree remove",
+			&["worktree", "remove", "--force", &directory],
+		),
 	)
 	.map(|_| ())
 }
@@ -101,7 +101,10 @@ fn remove_branch(request: &DeleteRequest<'_>) -> Result<(), GitError> {
 		.git
 		.run(
 			request.git_dir,
-			&["branch", "--delete", "--force", request.branch],
+			&GitStep::new(
+				"branch --delete",
+				&["branch", "--delete", "--force", request.branch],
+			),
 		)
 		.map_err(GitError::Spawn)?;
 	accept_missing(output, request.branch)

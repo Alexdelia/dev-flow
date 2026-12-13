@@ -15,7 +15,7 @@ mod seed_lock;
 mod seed_plain;
 mod seed_prune;
 
-pub use add::{AddError, AddRequest, Existing, add};
+pub use add::{AddError, AddRequest, Existing, FetchMode, add};
 pub use checkout::{Git, GitError, GitOutput};
 pub use delete::{DeleteError, DeleteRequest, delete};
 pub use jump::{JumpError, JumpRequest, Picker, jump};

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use checkout::Checkout;
 use worktree::{
-	AddRequest, DeleteError, DeleteRequest, Existing, JumpError, JumpRequest, PathError,
+	AddRequest, DeleteError, DeleteRequest, Existing, FetchMode, JumpError, JumpRequest, PathError,
 };
 
 use crate::command::{
@@ -59,6 +59,8 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		default_branch: &default_branch,
 		has_remote_branch,
 		existing,
+		fetch: FetchMode::Strict,
+		observer: &worktree::SILENT,
 	};
 	worktree::add(&request).map_err(|error| CliError::failure(error.reason()))?;
 	let source_branch = start.unwrap_or(&default_branch);

@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use checkout::{Git, GitOutput};
+use checkout::{Git, GitOutput, GitStep};
 use tempfile::TempDir;
 use ui::{OutputOption, Stdio, mode};
 
@@ -161,10 +161,13 @@ impl FakeGit {
 }
 
 impl Git for FakeGit {
-	fn run(&self, _directory: &Path, argument: &[&str]) -> io::Result<GitOutput> {
-		self.call
-			.borrow_mut()
-			.push(argument.iter().map(|item| (*item).to_owned()).collect());
+	fn run(&self, _directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
+		self.call.borrow_mut().push(
+			step.argument
+				.iter()
+				.map(|item| (*item).to_owned())
+				.collect(),
+		);
 		let mut output = self.output.borrow_mut();
 		Ok(output.pop_front().unwrap_or_else(|| Self::passed("")))
 	}

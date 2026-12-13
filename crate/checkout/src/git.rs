@@ -8,8 +8,21 @@ pub struct GitOutput {
 	pub stderr: String,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct GitStep<'a> {
+	pub name: &'static str,
+	pub argument: &'a [&'a str],
+}
+
+impl<'a> GitStep<'a> {
+	#[must_use]
+	pub const fn new(name: &'static str, argument: &'a [&'a str]) -> Self {
+		Self { name, argument }
+	}
+}
+
 pub trait Git {
-	fn run(&self, directory: &Path, argument: &[&str]) -> io::Result<GitOutput>;
+	fn run(&self, directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput>;
 }
 
 #[derive(Debug)]
@@ -38,15 +51,14 @@ impl GitError {
 pub fn step(
 	git: &dyn Git,
 	directory: &Path,
-	argument: &[&str],
-	name: &'static str,
+	git_step: &GitStep<'_>,
 ) -> Result<GitOutput, GitError> {
-	let output = git.run(directory, argument).map_err(GitError::Spawn)?;
+	let output = git.run(directory, git_step).map_err(GitError::Spawn)?;
 	if output.passed {
 		Ok(output)
 	} else {
 		Err(GitError::Failed {
-			step: name,
+			step: git_step.name,
 			stderr: output.stderr,
 		})
 	}

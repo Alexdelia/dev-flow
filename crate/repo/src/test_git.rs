@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::io;
 use std::path::Path;
 
-use checkout::{Git, GitOutput};
+use checkout::{Git, GitOutput, GitStep};
 
 #[derive(Debug, Default)]
 pub(crate) struct FakeGit {
@@ -40,10 +40,13 @@ impl FakeGit {
 }
 
 impl Git for FakeGit {
-	fn run(&self, _directory: &Path, argument: &[&str]) -> io::Result<GitOutput> {
-		self.call
-			.borrow_mut()
-			.push(argument.iter().map(|item| (*item).to_owned()).collect());
+	fn run(&self, _directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
+		self.call.borrow_mut().push(
+			step.argument
+				.iter()
+				.map(|item| (*item).to_owned())
+				.collect(),
+		);
 		let mut output = self.output.borrow_mut();
 		if output.is_empty() {
 			return Ok(Self::passed(""));

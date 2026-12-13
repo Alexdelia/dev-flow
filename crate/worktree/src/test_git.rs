@@ -2,11 +2,14 @@ use std::cell::RefCell;
 use std::io;
 use std::path::Path;
 
+use checkout::GitStep;
+
 use crate::{Git, GitOutput};
 
 #[derive(Debug, Default)]
 pub(crate) struct FakeGit {
 	pub(crate) call: RefCell<Vec<Vec<String>>>,
+	pub(crate) name: RefCell<Vec<&'static str>>,
 	pub(crate) output: RefCell<Vec<GitOutput>>,
 }
 
@@ -14,6 +17,7 @@ impl FakeGit {
 	pub(crate) fn new(output: Vec<GitOutput>) -> Self {
 		Self {
 			call: RefCell::new(Vec::new()),
+			name: RefCell::new(Vec::new()),
 			output: RefCell::new(output),
 		}
 	}
@@ -37,13 +41,21 @@ impl FakeGit {
 	pub(crate) fn command_list(&self) -> Vec<Vec<String>> {
 		self.call.borrow().clone()
 	}
+
+	pub(crate) fn name_list(&self) -> Vec<&'static str> {
+		self.name.borrow().clone()
+	}
 }
 
 impl Git for FakeGit {
-	fn run(&self, _directory: &Path, argument: &[&str]) -> io::Result<GitOutput> {
-		self.call
-			.borrow_mut()
-			.push(argument.iter().map(|item| (*item).to_owned()).collect());
+	fn run(&self, _directory: &Path, step: &GitStep<'_>) -> io::Result<GitOutput> {
+		self.call.borrow_mut().push(
+			step.argument
+				.iter()
+				.map(|item| (*item).to_owned())
+				.collect(),
+		);
+		self.name.borrow_mut().push(step.name);
 		let mut output = self.output.borrow_mut();
 		if output.is_empty() {
 			return Ok(Self::passed(""));
