@@ -39,7 +39,7 @@ fn a_local_repo_gets_the_layout_the_refspec_and_a_main_worktree() {
 				"remote.origin.fetch",
 				"+refs/heads/*:refs/remotes/origin/*",
 			],
-			vec!["worktree", "add", "main"],
+			vec!["worktree", "add", &format!("{}/main", dir.path().display()),],
 		]
 	);
 	assert_eq!(

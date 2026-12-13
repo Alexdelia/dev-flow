@@ -1,0 +1,185 @@
+use std::env;
+use std::ffi::OsString;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use app::{Context, Exit};
+use checkout::{Git, GitOutput};
+use clock::SystemClock;
+use exec::bare_run;
+use proc::{Program, Runner};
+use tokio::runtime::Runtime;
+use ui::{Mode, OutputOption, Stdio};
+
+use crate::command::{Cli, Command};
+use crate::mount;
+use crate::repo_command;
+use crate::worktree_command;
+
+const DATA_HOME_DIR: &str = ".local/share";
+const DATA_HOME_VARIABLE: &str = "XDG_DATA_HOME";
+
+pub(crate) struct Session<'a> {
+	pub(crate) config_path: Option<PathBuf>,
+	pub(crate) cwd: Option<PathBuf>,
+	pub(crate) data_home: Option<PathBuf>,
+	pub(crate) git: &'a dyn Git,
+	pub(crate) mode: Mode,
+	pub(crate) stdio: &'a mut Stdio,
+}
+
+impl Session<'_> {
+	pub(crate) fn joined(&self, path: &Path) -> PathBuf {
+		if path.is_absolute() {
+			return path.to_path_buf();
+		}
+		self.cwd.clone().unwrap_or_default().join(path)
+	}
+
+	pub(crate) fn printed(&mut self, text: &str) -> Result<(), CliError> {
+		self.stdio
+			.machine()
+			.out(&format!("{text}\n"))
+			.map_err(|error| CliError::io(format!("cannot write: {error}")))
+	}
+
+	pub(crate) fn warned(&mut self, text: &str) -> Result<(), CliError> {
+		self.stdio
+			.machine()
+			.err(&format!("{text}\n"))
+			.map_err(|error| CliError::io(format!("cannot write: {error}")))
+	}
+}
+
+#[derive(Debug)]
+pub(crate) struct CliError {
+	pub(crate) exit: Exit,
+	pub(crate) message: String,
+}
+
+impl CliError {
+	pub(crate) fn cant_create(message: impl Into<String>) -> Self {
+		Self {
+			exit: Exit::CantCreate,
+			message: message.into(),
+		}
+	}
+
+	pub(crate) fn failure(message: impl Into<String>) -> Self {
+		Self {
+			exit: Exit::Unavailable,
+			message: message.into(),
+		}
+	}
+
+	pub(crate) fn io(message: impl Into<String>) -> Self {
+		Self {
+			exit: Exit::IoError,
+			message: message.into(),
+		}
+	}
+
+	pub(crate) const fn interrupted() -> Self {
+		Self {
+			exit: Exit::Code(130),
+			message: String::new(),
+		}
+	}
+
+	pub(crate) fn usage(message: impl Into<String>) -> Self {
+		Self {
+			exit: Exit::Usage,
+			message: message.into(),
+		}
+	}
+}
+
+pub(crate) fn dispatch(
+	cli: &Cli,
+	argument_list: &[OsString],
+	option: OutputOption,
+	context: Context<'_>,
+) -> Exit {
+	if let Command::Core(core) = &cli.command {
+		return cli_core::dispatch(core, argument_list, option, &mount::MOUNT, context);
+	}
+	let clock = (context.clock)();
+	let runtime = match (context.runtime)() {
+		Ok(runtime) => runtime,
+		Err(_error) => return Exit::IoError,
+	};
+	let git = ProcessGit {
+		clock,
+		runner: context.runner,
+		runtime,
+	};
+	let mode = ui::mode(
+		&option,
+		context.stdio.terminal(),
+		&context.env.ui,
+		&cli_core::THEME,
+	);
+	let mut session = Session {
+		config_path: context
+			.env
+			.config_home
+			.as_deref()
+			.map(repo_list::path_in)
+			.or_else(repo_list::default_path),
+		cwd: context.env.cwd.as_ref().ok().cloned(),
+		data_home: data_home(context.env.home.as_deref()),
+		git: &git,
+		mode,
+		stdio: context.stdio,
+	};
+	let result = match &cli.command {
+		Command::Core(_) => Err(CliError::usage("core command outside its dispatch")),
+		Command::Repo(command) => repo_command::run(command, &mut session),
+		Command::Worktree(command) => worktree_command::run(command, &mut session),
+	};
+	reported(result, &mut session)
+}
+
+pub(crate) fn reported(result: Result<(), CliError>, session: &mut Session<'_>) -> Exit {
+	result.map_or_else(
+		|error| {
+			if error.message.is_empty() {
+				return error.exit;
+			}
+			let written = session.stdio.machine().err(&format!("{}\n", error.message));
+			written.map_or(Exit::IoError, |()| error.exit)
+		},
+		|()| Exit::Ok,
+	)
+}
+
+fn data_home(home: Option<&Path>) -> Option<PathBuf> {
+	env::var_os(DATA_HOME_VARIABLE)
+		.filter(|value| !value.is_empty() && Path::new(value).is_absolute())
+		.map(PathBuf::from)
+		.or_else(|| home.map(|home| home.join(DATA_HOME_DIR)))
+}
+
+struct ProcessGit<'a> {
+	clock: SystemClock,
+	runner: &'a dyn Runner,
+	runtime: Runtime,
+}
+
+impl Git for ProcessGit<'_> {
+	fn run(&self, directory: &Path, argument: &[&str]) -> io::Result<GitOutput> {
+		let program = Program::new("git", directory)
+			.arg_list(argument)
+			.capture_stdout()
+			.capture_stderr_apart();
+		let ended = self
+			.runtime
+			.block_on(bare_run(self.runner, &program, &self.clock))
+			.map_err(|error| error.source)?;
+		Ok(GitOutput {
+			passed: ended.passed(),
+			stderr: ended.stderr_tail.join("\n"),
+			stdout: ended.stdout,
+		})
+	}
+}

@@ -37,7 +37,7 @@
       craneLib = (crane.mkLib pkgs).overrideToolchain (_: toolchain);
       src = pkgs.lib.cleanSourceWith {
         src = ./.;
-        filter = path: type: (craneLib.filterCargoSources path type);
+        filter = path: type: (craneLib.filterCargoSources path type) || (pkgs.lib.hasSuffix ".snap" path);
         name = "source";
       };
       format = treefmt-nix.lib.evalModule pkgs {

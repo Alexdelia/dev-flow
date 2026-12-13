@@ -1,3 +1,4 @@
+use clap::CommandFactory as _;
 use clap::Parser as _;
 use clap::error::ErrorKind;
 
@@ -10,7 +11,7 @@ fn command_definition_is_valid() {
 
 #[test]
 fn no_argument_parses() {
-	let _cli = Cli::try_parse_from(["dev-flow"]).expect("no argument is a run");
+	let _cli = Cli::try_parse_from(["dev-flow"]).expect_err("a command is required");
 }
 
 #[test]
@@ -31,4 +32,13 @@ fn version_prints_display_version() {
 			.kind(),
 		ErrorKind::DisplayVersion
 	);
+}
+
+#[test]
+fn help_snapshot() {
+	let help = Cli::command().render_help().to_string();
+	let mut settings = insta::Settings::clone_current();
+	settings.set_prepend_module_to_snapshot(false);
+	settings.set_snapshot_path("snapshot");
+	settings.bind(|| insta::assert_snapshot!("help", help));
 }

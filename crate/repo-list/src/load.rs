@@ -35,7 +35,12 @@ impl LoadError {
 
 #[must_use]
 pub fn default_path() -> Option<PathBuf> {
-	config_home().map(|home| home.join(CONFIG_DIR).join(CONFIG_FILE))
+	config_home().map(|home| path_in(&home))
+}
+
+#[must_use]
+pub fn path_in(config_home: &Path) -> PathBuf {
+	config_home.join(CONFIG_DIR).join(CONFIG_FILE)
 }
 
 fn config_home() -> Option<PathBuf> {

@@ -78,11 +78,15 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	let _ = step(
 		request.git,
 		&bare,
-		&["worktree", "add", MAIN_DIR],
+		&["worktree", "add", &main_text(request.root)],
 		"worktree add",
 	)
 	.map_err(AddError::Git)?;
 	Ok(request.root.join(MAIN_DIR))
+}
+
+fn main_text(root: &Path) -> String {
+	root.join(MAIN_DIR).to_string_lossy().into_owned()
 }
 
 fn object_format(request: &AddRequest<'_>, bare: &Path) -> Result<String, GitError> {

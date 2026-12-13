@@ -55,7 +55,7 @@ fn chosen(request: &JumpRequest<'_>) -> Result<Option<String>, JumpError> {
 fn pick(request: &JumpRequest<'_>) -> io::Result<Option<String>> {
 	let candidate = request
 		.checkout
-		.remote_branch_without_worktree_list()
+		.worktree_branch_list()
 		.map_err(io::Error::other)?;
 	request.picker.pick(&candidate)
 }

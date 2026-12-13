@@ -32,6 +32,7 @@ fn the_picker_chooses_the_branch() {
 	let directory = add_worktree(&checkout, "x", "feature/x");
 	let picker = FakePicker {
 		choice: Some(String::from("feature/x")),
+		..FakePicker::default()
 	};
 	let request = JumpRequest {
 		checkout: &checkout,
@@ -40,6 +41,21 @@ fn the_picker_chooses_the_branch() {
 		cwd_file: None,
 	};
 	assert_eq!(jump(&request).expect("jump"), Some(directory));
+}
+
+#[test]
+fn the_picker_offers_the_worktree_branches() {
+	let (_checkout_dir, checkout) = fake_checkout();
+	let _directory = add_worktree(&checkout, "x", "feature/x");
+	let picker = FakePicker::default();
+	let request = JumpRequest {
+		checkout: &checkout,
+		branch: None,
+		picker: &picker,
+		cwd_file: None,
+	};
+	let _ = jump(&request).expect("jump");
+	assert_eq!(*picker.candidate.borrow(), [String::from("feature/x")]);
 }
 
 #[test]

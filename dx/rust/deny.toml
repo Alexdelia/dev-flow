@@ -6,7 +6,7 @@ version = 2
 
 [licenses]
 version = 2
-allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+allow = ["Apache-2.0", "GPL-3.0-only", "MIT", "Unicode-3.0"]
 
 [licenses.private]
 ignore = true
@@ -19,3 +19,4 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-git = ["https://github.com/Alexdelia/cli-core"]

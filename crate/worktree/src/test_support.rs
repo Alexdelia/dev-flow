@@ -79,10 +79,12 @@ pub(crate) fn add_worktree(checkout: &Checkout, name: &str, branch: &str) -> Pat
 #[derive(Debug, Default)]
 pub(crate) struct FakePicker {
 	pub(crate) choice: Option<String>,
+	pub(crate) candidate: std::cell::RefCell<Vec<String>>,
 }
 
 impl Picker for FakePicker {
-	fn pick(&self, _candidate: &[String]) -> std::io::Result<Option<String>> {
+	fn pick(&self, candidate: &[String]) -> std::io::Result<Option<String>> {
+		self.candidate.borrow_mut().extend_from_slice(candidate);
 		Ok(self.choice.clone())
 	}
 }

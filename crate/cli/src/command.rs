@@ -1,0 +1,146 @@
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+use crate::repo_command::RepoCommand;
+use crate::repo_selection::RepoArg;
+
+#[derive(Debug, Parser)]
+#[command(
+	name = "dev-flow",
+	version,
+	about = "worktree lifecycle for personal repos"
+)]
+pub struct Cli {
+	#[command(subcommand)]
+	pub(crate) command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum Command {
+	#[command(flatten)]
+	Core(cli_core::Command),
+	#[command(subcommand, about = "worktree lifecycle")]
+	Worktree(WorktreeCommand),
+	#[command(subcommand, about = "repo checkout on disk")]
+	Repo(RepoCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum WorktreeCommand {
+	#[command(about = "check out a branch in a new worktree")]
+	Add(AddArgs),
+	#[command(about = "remove a worktree and its local branch")]
+	Delete(DeleteArgs),
+	#[command(about = "go to a worktree, picker without a branch")]
+	Jump(JumpArgs),
+	#[command(about = "link the declared files into a worktree")]
+	Link(LinkArgs),
+	#[command(about = "print the directory of a worktree")]
+	Path(PathArgs),
+	#[command(about = "copy the ignored entries of a worktree into another")]
+	Seed(SeedArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct AddArgs {
+	#[arg(
+		value_name = "BRANCH",
+		help = "branch to check out, picker when missing"
+	)]
+	pub(crate) branch: Option<String>,
+	#[arg(
+		short = 'b',
+		long = "new",
+		requires = "branch",
+		help = "create BRANCH from START, default the repo's default branch"
+	)]
+	pub(crate) new: bool,
+	#[arg(
+		value_name = "START",
+		requires = "new",
+		help = "start of the new branch"
+	)]
+	pub(crate) start: Option<String>,
+	#[arg(
+		long,
+		value_name = "PATH",
+		hide = true,
+		help = "file receiving the worktree directory"
+	)]
+	pub(crate) cwd_file: Option<PathBuf>,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct DeleteArgs {
+	#[arg(
+		value_name = "BRANCH",
+		help = "branch checked out in the worktree, picker when missing"
+	)]
+	pub(crate) branch: Option<String>,
+	#[arg(
+		long,
+		help = "delete even with uncommitted changes or commits not on origin"
+	)]
+	pub(crate) force: bool,
+	#[arg(
+		long,
+		value_name = "PATH",
+		hide = true,
+		help = "file receiving the worktree directory"
+	)]
+	pub(crate) cwd_file: Option<PathBuf>,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct JumpArgs {
+	#[arg(
+		value_name = "BRANCH",
+		help = "branch checked out in the worktree, picker when missing"
+	)]
+	pub(crate) branch: Option<String>,
+	#[arg(
+		long,
+		value_name = "PATH",
+		hide = true,
+		help = "file receiving the worktree directory"
+	)]
+	pub(crate) cwd_file: Option<PathBuf>,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct LinkArgs {
+	#[arg(long, help = "link every worktree of the repo")]
+	pub(crate) all: bool,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct PathArgs {
+	#[arg(value_name = "BRANCH", help = "branch checked out in the worktree")]
+	pub(crate) branch: String,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct SeedArgs {
+	#[arg(value_name = "SOURCE", help = "worktree to copy from")]
+	pub(crate) source: PathBuf,
+	#[arg(value_name = "DESTINATION", help = "worktree to copy into")]
+	pub(crate) destination: PathBuf,
+	#[command(flatten)]
+	pub(crate) repo: RepoArg,
+}
+
+#[must_use]
+pub fn command() -> clap::Command {
+	<Cli as clap::CommandFactory>::command()
+}
