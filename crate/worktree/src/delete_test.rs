@@ -15,7 +15,7 @@ fn request() -> DeleteRequest<'static> {
 		branch: "feature/x",
 		default_branch: "main",
 		force: false,
-		tracks_origin: true,
+		origin_branch: true,
 	}
 }
 
@@ -64,7 +64,13 @@ fn a_clean_pushed_branch_is_removed_with_its_worktree() {
 		git.command_list(),
 		[
 			vec!["status", "--porcelain"],
-			vec!["rev-list", "--count", "origin/feature/x..feature/x"],
+			vec![
+				"rev-list",
+				"--count",
+				"feature/x",
+				"^main",
+				"^origin/feature/x"
+			],
 			vec!["worktree", "remove", "--force", WORKTREE],
 			vec!["branch", "--delete", "--force", "feature/x"],
 		]
@@ -90,11 +96,11 @@ fn force_skips_both_checks() {
 fn a_branch_without_origin_is_counted_against_the_default_branch() {
 	let git = FakeGit::new(vec![FakeGit::passed(""), FakeGit::passed("0\n")]);
 	let mut delete_request = request();
-	delete_request.tracks_origin = false;
+	delete_request.origin_branch = false;
 	delete(&git, &delete_request).expect("delete");
 	assert_eq!(
 		git.command_list()[1],
-		vec!["rev-list", "--count", "main..feature/x"]
+		vec!["rev-list", "--count", "feature/x", "^main"]
 	);
 }
 
@@ -132,7 +138,13 @@ fn the_check_step_list_holds_the_status_and_the_rev_list() {
 			GitStep::new(
 				Path::new(GIT_DIR),
 				"rev-list",
-				&["rev-list", "--count", "origin/feature/x..feature/x"],
+				&[
+					"rev-list",
+					"--count",
+					"feature/x",
+					"^main",
+					"^origin/feature/x"
+				],
 			),
 		]
 	);
@@ -187,6 +199,12 @@ fn the_verdict_counts_unpushed_commits_from_its_output() {
 #[test]
 fn the_verdict_passes_a_clean_pushed_branch() {
 	verdict(&request(), &[output(""), output("0\n")]).expect("clean");
+}
+
+#[test]
+fn the_verdict_refuses_a_short_check_list() {
+	let error = verdict(&request(), &[output("")]).expect_err("incomplete");
+	assert!(matches!(error, DeleteError::IncompleteCheck));
 }
 
 #[test]

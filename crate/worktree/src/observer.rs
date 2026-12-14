@@ -14,6 +14,10 @@ pub trait Observer {
 	fn finished(&self, _entry: &Path, _outcome: SeedOutcome) {}
 
 	fn warn(&self, _message: &str) {}
+
+	fn cancelled(&self) -> bool {
+		false
+	}
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -6,6 +6,7 @@ use clock::Clock;
 use lockfile::LockFile;
 use rustix::thread::{NanosleepRelativeResult, Timespec, nanosleep};
 
+use crate::observer::Observer;
 use crate::seed_copy::create_dir_below;
 
 pub(crate) const LOCK_WAIT: Duration = Duration::from_mins(10);
@@ -15,15 +16,16 @@ const DEBUG: &str = "debug";
 const RELEASE: &str = "release";
 
 pub(crate) fn lock_pair(
+	observer: &dyn Observer,
 	root: &Path,
 	target: &Path,
 	clock: &dyn Clock,
 	limit: Duration,
 ) -> io::Result<Option<[LockFile; 2]>> {
-	let Some(debug) = lock_file(root, target, DEBUG, clock, limit)? else {
+	let Some(debug) = lock_file(observer, root, target, DEBUG, clock, limit)? else {
 		return Ok(None);
 	};
-	let Some(release) = lock_file(root, target, RELEASE, clock, limit)? else {
+	let Some(release) = lock_file(observer, root, target, RELEASE, clock, limit)? else {
 		return Ok(None);
 	};
 	Ok(Some([debug, release]))
@@ -34,6 +36,7 @@ pub(crate) fn debug_lock(target: &Path) -> PathBuf {
 }
 
 fn lock_file(
+	observer: &dyn Observer,
 	root: &Path,
 	target: &Path,
 	profile: &str,
@@ -45,6 +48,9 @@ fn lock_file(
 	let lock = dir.join(LOCK_FILE);
 	let started = clock.elapsed();
 	loop {
+		if observer.cancelled() {
+			return Err(io::Error::from(io::ErrorKind::Interrupted));
+		}
 		if let Some(taken) = LockFile::try_exclusive(&lock)? {
 			return Ok(Some(taken));
 		}

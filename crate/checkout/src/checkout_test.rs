@@ -62,12 +62,12 @@ fn unreadable_metadata_is_an_error() {
 #[test]
 fn unreadable_ref_is_an_error() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/remotes/origin/develop");
+	fake.loose_ref("refs/remotes/origin/alpha");
 	fake.corrupt_packed_ref_file();
 	let checkout = fake.checkout();
 	assert!(checkout.remote_branch_list().is_err());
 	assert!(checkout.local_branch_list().is_err());
-	assert!(checkout.has_remote_branch("develop").is_err());
+	assert!(checkout.has_remote_branch("alpha").is_err());
 }
 
 #[test]
@@ -211,10 +211,7 @@ fn dir_for_maps_slash_to_dash() {
 		fake.checkout().dir_for("feature/x"),
 		fake.root().join("feature-x")
 	);
-	assert_eq!(
-		fake.checkout().dir_for("develop"),
-		fake.root().join("develop")
-	);
+	assert_eq!(fake.checkout().dir_for("alpha"), fake.root().join("alpha"));
 }
 
 #[test]
@@ -258,7 +255,7 @@ fn remote_branch_list_without_ref_is_empty() {
 		fake.checkout().remote_branch_list().unwrap(),
 		[] as [String; 0]
 	);
-	assert!(!fake.checkout().has_remote_branch("develop").unwrap());
+	assert!(!fake.checkout().has_remote_branch("alpha").unwrap());
 }
 
 #[test]
@@ -269,14 +266,14 @@ fn facade_reads_remote_local_and_upstream() {
 	fake.config("[branch \"feature/x\"]\n\tmerge = refs/heads/feature/x\n");
 	let checkout = fake.checkout();
 	assert!(checkout.has_remote_branch("feature/x").unwrap());
-	assert!(!checkout.has_remote_branch("develop").unwrap());
+	assert!(!checkout.has_remote_branch("alpha").unwrap());
 	assert_eq!(checkout.remote_branch_list().unwrap(), ["feature/x"]);
 	assert_eq!(checkout.local_branch_list().unwrap(), ["feature/x"]);
 	assert_eq!(
 		checkout.upstream("feature/x").unwrap().as_deref(),
 		Some("refs/heads/feature/x")
 	);
-	assert_eq!(checkout.upstream("develop").unwrap(), None);
+	assert_eq!(checkout.upstream("alpha").unwrap(), None);
 	assert_eq!(checkout.upstream_remote("feature/x").unwrap(), None);
 	fake.config("[branch \"feature/x\"]\n\tremote = origin\n");
 	assert_eq!(
@@ -304,7 +301,7 @@ fn worktree_branch_list_is_newest_index_first() {
 #[test]
 fn remote_branch_without_worktree_list_skips_checked_out() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/remotes/origin/develop");
+	fake.loose_ref("refs/remotes/origin/alpha");
 	fake.loose_ref("refs/remotes/origin/feature/x");
 	fake.loose_ref("refs/remotes/origin/feature/y");
 	fake.worktree("x", "feature/x", Some(at(1)));
@@ -312,14 +309,14 @@ fn remote_branch_without_worktree_list_skips_checked_out() {
 		fake.checkout()
 			.remote_branch_without_worktree_list()
 			.unwrap(),
-		["develop", "feature/y"]
+		["alpha", "feature/y"]
 	);
 }
 
 #[test]
 fn remote_branch_without_worktree_list_fails_on_unreadable_metadata() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/remotes/origin/develop");
+	fake.loose_ref("refs/remotes/origin/alpha");
 	fake.directory_gitdir_worktree("broken");
 	assert!(
 		fake.checkout()

@@ -6,13 +6,13 @@ const REMOTE: &str = "refs/remotes/origin";
 #[test]
 fn merges_loose_and_packed_without_head() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/remotes/origin/develop");
+	fake.loose_ref("refs/remotes/origin/alpha");
 	fake.loose_ref("refs/remotes/origin/feature/x");
 	fake.loose_ref("refs/remotes/origin/HEAD");
 	fake.loose_ref("refs/heads/local-only");
 	fake.packed_ref_file(
 		"# pack-refs with: peeled fully-peeled sorted\n\
-		 aaaa refs/remotes/origin/develop\n\
+		 aaaa refs/remotes/origin/alpha\n\
 		 ^bbbb\n\
 		 cccc refs/remotes/origin/packed\n\
 		 dddd refs/remotes/origin/HEAD\n\
@@ -20,26 +20,26 @@ fn merges_loose_and_packed_without_head() {
 		 malformed\n",
 	);
 	let list = branch_list(&fake.git_dir(), REMOTE).unwrap();
-	assert_eq!(list, ["develop", "feature/x", "packed"]);
+	assert_eq!(list, ["alpha", "feature/x", "packed"]);
 }
 
 #[test]
 fn lock_file_is_skipped() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/remotes/origin/develop");
-	fake.loose_ref("refs/remotes/origin/develop.lock");
+	fake.loose_ref("refs/remotes/origin/alpha");
+	fake.loose_ref("refs/remotes/origin/alpha.lock");
 	fake.loose_ref("refs/remotes/origin/feature/x.lock");
 	let list = branch_list(&fake.git_dir(), REMOTE).unwrap();
-	assert_eq!(list, ["develop"]);
+	assert_eq!(list, ["alpha"]);
 }
 
 #[test]
 fn local_prefix_reads_head() {
 	let fake = FakeCheckout::new();
-	fake.loose_ref("refs/heads/develop");
-	fake.packed_ref_file("aaaa refs/heads/feature/y\nbbbb refs/remotes/origin/develop\n");
+	fake.loose_ref("refs/heads/alpha");
+	fake.packed_ref_file("aaaa refs/heads/feature/y\nbbbb refs/remotes/origin/alpha\n");
 	let list = branch_list(&fake.git_dir(), "refs/heads").unwrap();
-	assert_eq!(list, ["develop", "feature/y"]);
+	assert_eq!(list, ["alpha", "feature/y"]);
 }
 
 #[test]

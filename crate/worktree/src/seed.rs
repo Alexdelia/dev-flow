@@ -26,6 +26,7 @@ pub struct SeedReport {
 	pub skipped: Vec<PathBuf>,
 	pub pruned: Vec<PathBuf>,
 	pub failed: Vec<PathBuf>,
+	pub cancelled: bool,
 }
 
 impl SeedReport {
@@ -47,6 +48,10 @@ pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
 	}
 	let clock = SystemClock::start();
 	for entry in &request.entry {
+		if request.observer.cancelled() {
+			report.cancelled = true;
+			break;
+		}
 		if !request.destination.is_dir() {
 			gone(request, &mut report);
 			break;
@@ -67,6 +72,13 @@ pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
 				request.observer.finished(entry, SeedOutcome::Copied);
 				report.copied.push(entry.clone());
 			}
+			Err(error)
+				if request.observer.cancelled()
+					|| error.kind() == std::io::ErrorKind::Interrupted =>
+			{
+				report.cancelled = true;
+				break;
+			}
 			Err(_) if !request.destination.is_dir() => {
 				gone(request, &mut report);
 				break;
@@ -86,6 +98,7 @@ fn copied(request: &SeedRequest<'_>, clock: &dyn Clock, entry: &Path) -> std::io
 	let destination = request.destination.join(entry);
 	if entry.file_name() == Some(OsStr::new(CARGO_TARGET)) {
 		copy_cargo(
+			request.observer,
 			clock,
 			request.destination,
 			&source,

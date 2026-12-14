@@ -4,7 +4,7 @@ expression: help
 ---
 worktree lifecycle for personal repos
 
-Usage: dev-flow <COMMAND>
+Usage: dev-flow [OPTIONS] <COMMAND>
 
 Commands:
   config    user config file
@@ -18,5 +18,11 @@ Commands:
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -h, --help     Print help
-  -V, --version  Print version
+  -h, --help     print help
+  -V, --version  print version
+
+Output options:
+      --color <WHEN>  when to use color [possible values: auto, always, never]
+      --live <WHEN>   when to draw the live terminal view [possible values: auto, always, never]
+      --markup        print styles as readable tags
+      --glyphs <SET>  icon set [possible values: nerd, ascii]

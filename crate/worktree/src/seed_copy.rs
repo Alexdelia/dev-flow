@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 
+use crate::observer::Observer;
 use crate::seed_prune::is_pruned;
 
 pub(crate) fn discard(path: &Path) {
@@ -35,14 +36,18 @@ pub(crate) fn create_dir_below(root: &Path, dir: &Path) -> io::Result<()> {
 }
 
 pub(crate) fn copy_tree(
+	observer: &dyn Observer,
 	root: &Path,
 	source: &Path,
 	destination: &Path,
 	prune: &[String],
 ) -> io::Result<()> {
+	if observer.cancelled() {
+		return Err(io::Error::from(io::ErrorKind::Interrupted));
+	}
 	if source.symlink_metadata()?.is_dir() {
 		create_dir_below(root, destination)?;
-		return copy_children(root, source, destination, prune);
+		return copy_children(observer, root, source, destination, prune);
 	}
 	create_dir_below(root, destination.parent().unwrap_or(destination))?;
 	link_or_copy(source, destination)
@@ -57,6 +62,7 @@ pub(crate) fn child_list(dir: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 fn copy_children(
+	observer: &dyn Observer,
 	root: &Path,
 	source: &Path,
 	destination: &Path,
@@ -67,7 +73,7 @@ fn copy_children(
 		if is_pruned(name, prune) {
 			continue;
 		}
-		copy_tree(root, &child, &destination.join(name), prune)?;
+		copy_tree(observer, root, &child, &destination.join(name), prune)?;
 	}
 	Ok(())
 }

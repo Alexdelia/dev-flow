@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 
 use checkout::{Git, GitError, GitStep, step};
 
+use crate::git_file::{GIT_FILE, write_git_file};
+use crate::object_format::{OBJECT_FORMAT, object_format};
+use crate::refspec::set_fetch_refspec;
+
 const BARE_DIR: &str = ".bare";
-const GIT_FILE: &str = ".git";
 const MAIN_DIR: &str = "main";
-const FETCH_REFSPEC: &str = "+refs/heads/*:refs/remotes/origin/*";
-const OBJECT_FORMAT: &str = "sha1";
 
 pub struct AddRequest<'a> {
 	pub git: &'a dyn Git,
@@ -63,22 +64,14 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 		),
 	)
 	.map_err(AddError::Git)?;
-	let format = object_format(request, &bare).map_err(AddError::Git)?;
+	let format = object_format(request.git, &bare).map_err(AddError::Git)?;
 	if format != OBJECT_FORMAT {
-		let _ = fs::remove_dir_all(&bare);
+		remove_bare(&bare)?;
 		return Err(AddError::ObjectFormat(format));
 	}
 	write_git_file(request.root)
 		.map_err(|error| AddError::Io(error, request.root.join(GIT_FILE)))?;
-	let _ = step(
-		request.git,
-		&GitStep::new(
-			&bare,
-			"config remote.origin.fetch",
-			&["config", "remote.origin.fetch", FETCH_REFSPEC],
-		),
-	)
-	.map_err(AddError::Git)?;
+	set_fetch_refspec(request.git, &bare).map_err(AddError::Git)?;
 	let _ = step(
 		request.git,
 		&GitStep::new(
@@ -91,22 +84,14 @@ pub fn add(request: &AddRequest<'_>) -> Result<PathBuf, AddError> {
 	Ok(request.root.join(MAIN_DIR))
 }
 
+fn remove_bare(bare: &Path) -> Result<(), AddError> {
+	match fs::remove_dir_all(bare) {
+		Ok(()) => Ok(()),
+		Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+		Err(error) => Err(AddError::Io(error, bare.to_path_buf())),
+	}
+}
+
 fn main_text(root: &Path) -> String {
 	root.join(MAIN_DIR).to_string_lossy().into_owned()
-}
-
-fn object_format(request: &AddRequest<'_>, bare: &Path) -> Result<String, GitError> {
-	step(
-		request.git,
-		&GitStep::new(
-			bare,
-			"rev-parse --show-object-format",
-			&["rev-parse", "--show-object-format"],
-		),
-	)
-	.map(|output| output.stdout.trim().to_owned())
-}
-
-fn write_git_file(root: &Path) -> io::Result<()> {
-	fs::write(root.join(GIT_FILE), format!("gitdir: ./{BARE_DIR}\n"))
 }

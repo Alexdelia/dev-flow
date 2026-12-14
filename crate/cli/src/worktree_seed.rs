@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use checkout::{Git, GitStep, step};
-use worktree::{Observer, Placement, SeedRequest};
+use worktree::{Observer, Placement, SeedMode, SeedRequest};
 
 use crate::dispatch::{CliError, Session};
 use crate::repo_selection::{self, Selected};
@@ -24,8 +24,32 @@ pub(crate) fn link_and_seed(
 ) -> Result<(), CliError> {
 	let link_dir = repo_selection::link_directory(session, &selected.name)?;
 	let _failed = linked(session, link_dir.as_deref(), directory, false)?;
-	seeded(session, selected, directory, source_branch)?;
-	let _failed = linked(session, link_dir.as_deref(), directory, false)?;
+	if selected.config.seed.is_empty() || !directory.is_dir() {
+		return Ok(());
+	}
+	let Some(source) = selected
+		.checkout
+		.worktree_for(source_branch)
+		.map_err(|error| CliError::io(format!("cannot read the worktrees: {error}")))?
+		.map(|worktree| worktree.path)
+	else {
+		return session.warned(&format!(
+			"no worktree of {source_branch} to seed from, nothing to seed"
+		));
+	};
+	let warning = Warning::default();
+	let request = SeedRequest {
+		source: &source,
+		destination: directory,
+		link_dir: link_dir.as_deref(),
+		entry: Vec::new(),
+		prune: &selected.config.prune,
+		observer: &warning,
+	};
+	let _report = worktree::seed_in_mode(&request, SeedMode::Background, session.seed_spawner);
+	for message in warning.into_message() {
+		session.warned(&message)?;
+	}
 	Ok(())
 }
 
@@ -49,7 +73,7 @@ pub(crate) fn copied(
 		prune: &selected.config.prune,
 		observer: &warning,
 	};
-	let report = worktree::seed(&request);
+	let report = worktree::seed_in_mode(&request, SeedMode::Foreground, session.seed_spawner);
 	for message in warning.into_message() {
 		session.warned(&message)?;
 	}
@@ -83,28 +107,6 @@ pub(crate) fn linked(
 		}
 	}
 	Ok(report.failed())
-}
-
-fn seeded(
-	session: &mut Session<'_>,
-	selected: &Selected,
-	destination: &Path,
-	source_branch: &str,
-) -> Result<(), CliError> {
-	if selected.config.seed.is_empty() || !destination.is_dir() {
-		return Ok(());
-	}
-	let Some(source) = selected
-		.checkout
-		.worktree_for(source_branch)
-		.map_err(|error| CliError::io(format!("cannot read the worktrees: {error}")))?
-		.map(|worktree| worktree.path)
-	else {
-		return session.warned(&format!(
-			"no worktree of {source_branch} to seed from, nothing to seed"
-		));
-	};
-	copied(session, selected, &source, destination)
 }
 
 fn ignored_entries(

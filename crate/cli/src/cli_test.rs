@@ -1,4 +1,3 @@
-use clap::CommandFactory as _;
 use clap::Parser as _;
 use clap::error::ErrorKind;
 
@@ -36,7 +35,7 @@ fn version_prints_display_version() {
 
 #[test]
 fn help_snapshot() {
-	let help = Cli::command().render_help().to_string();
+	let help = crate::command().render_help().to_string();
 	let mut settings = insta::Settings::clone_current();
 	settings.set_prepend_module_to_snapshot(false);
 	settings.set_snapshot_path("snapshot");

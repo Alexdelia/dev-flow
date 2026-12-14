@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 
 use app::{Context, Exit};
 use checkout::{Git, GitOutput, GitStep};
-use clock::SystemClock;
+use clock::{Clock as _, SystemClock};
 use exec::bare_run;
 use proc::{Program, Runner};
 use tokio::runtime::Runtime;
 use ui::{Mode, OutputOption, Stdio};
+use worktree::SeedSpawner;
 
 use crate::command::{Cli, Command};
-use crate::mount;
-use crate::repo_command;
-use crate::worktree_command;
+use crate::seed_process::ProcessSeedSpawner;
+use crate::{mount, repo_command, worktree_command};
 
 const DATA_HOME_DIR: &str = ".local/share";
 const DATA_HOME_VARIABLE: &str = "XDG_DATA_HOME";
@@ -25,6 +25,8 @@ pub(crate) struct Session<'a> {
 	pub(crate) data_home: Option<PathBuf>,
 	pub(crate) git: &'a dyn Git,
 	pub(crate) mode: Mode,
+	pub(crate) now_second: i64,
+	pub(crate) seed_spawner: &'a dyn SeedSpawner,
 	pub(crate) stdio: &'a mut Stdio,
 }
 
@@ -119,6 +121,8 @@ pub(crate) fn dispatch(
 		&context.env.ui,
 		&cli_core::THEME,
 	);
+	let binary = (context.binary)().map_err(|error| error.to_string());
+	let seed_spawner = ProcessSeedSpawner::new(binary, context.detach);
 	let mut session = Session {
 		config_path: context
 			.env
@@ -130,6 +134,8 @@ pub(crate) fn dispatch(
 		data_home: data_home(context.env.home.as_deref()),
 		git: &git,
 		mode,
+		now_second: clock.now().as_second(),
+		seed_spawner: &seed_spawner,
 		stdio: context.stdio,
 	};
 	let result = match &cli.command {

@@ -8,7 +8,7 @@ pub struct DeleteRequest<'a> {
 	pub branch: &'a str,
 	pub default_branch: &'a str,
 	pub force: bool,
-	pub tracks_origin: bool,
+	pub origin_branch: bool,
 }
 
 #[derive(Debug)]
@@ -16,6 +16,7 @@ pub enum DeleteError {
 	DefaultBranch(String),
 	Dirty(PathBuf),
 	Unpushed { branch: String, count: u64 },
+	IncompleteCheck,
 	Git(GitError),
 }
 
@@ -31,8 +32,9 @@ impl DeleteError {
 				path.display()
 			),
 			Self::Unpushed { branch, count } => format!(
-				"{branch} has {count} commit(s) not on origin, not deleting it; pass --force"
+				"{branch} has {count} commit(s) not on origin or the default branch, not deleting it; pass --force"
 			),
+			Self::IncompleteCheck => String::from("delete checks produced incomplete output"),
 			Self::Git(error) => error.reason(),
 		}
 	}
@@ -69,15 +71,17 @@ pub fn verdict(request: &DeleteRequest<'_>, check: &[GitOutput]) -> Result<(), D
 	if request.force {
 		return Ok(());
 	}
-	if check
-		.first()
-		.is_some_and(|output| !output.stdout.trim().is_empty())
-	{
+	let [status, rev_list, ..] = check else {
+		return Err(DeleteError::IncompleteCheck);
+	};
+	if !status.stdout.trim().is_empty() {
 		return Err(DeleteError::Dirty(request.worktree.to_path_buf()));
 	}
-	let count = check
-		.get(1)
-		.map_or(0, |output| output.stdout.trim().parse().unwrap_or(0));
+	let count = rev_list
+		.stdout
+		.trim()
+		.parse()
+		.map_err(|_| DeleteError::IncompleteCheck)?;
 	if count > 0 {
 		return Err(DeleteError::Unpushed {
 			branch: request.branch.to_owned(),
@@ -116,17 +120,17 @@ fn status_step(request: &DeleteRequest<'_>) -> GitStep {
 }
 
 fn rev_list_step(request: &DeleteRequest<'_>) -> GitStep {
-	let upstream = if request.tracks_origin {
-		format!("origin/{}", request.branch)
-	} else {
-		request.default_branch.to_owned()
-	};
-	let range = format!("{upstream}..{}", request.branch);
-	GitStep::new(
-		request.git_dir,
-		"rev-list",
-		&["rev-list", "--count", &range],
-	)
+	let mut argument = vec![
+		String::from("rev-list"),
+		String::from("--count"),
+		request.branch.to_owned(),
+		format!("^{}", request.default_branch),
+	];
+	if request.origin_branch {
+		argument.push(format!("^origin/{}", request.branch));
+	}
+	let argument_list: Vec<&str> = argument.iter().map(String::as_str).collect();
+	GitStep::new(request.git_dir, "rev-list", &argument_list)
 }
 
 fn accept_missing(output: GitOutput, branch: &str) -> Result<(), GitError> {
@@ -152,7 +156,7 @@ impl std::fmt::Debug for DeleteRequest<'_> {
 			.field("branch", &self.branch)
 			.field("default_branch", &self.default_branch)
 			.field("force", &self.force)
-			.field("tracks_origin", &self.tracks_origin)
+			.field("origin_branch", &self.origin_branch)
 			.finish_non_exhaustive()
 	}
 }

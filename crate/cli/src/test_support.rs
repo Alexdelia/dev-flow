@@ -5,12 +5,70 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use checkout::{Git, GitOutput, GitStep};
+use clock::SystemClock;
+use exec::bare_run;
+use proc::{Program, Real, UninheritedEnv};
 use tempfile::TempDir;
 use ui::{OutputOption, Stdio, mode};
 
 use crate::dispatch::Session;
 
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(crate) const NOW_SECOND: i64 = 3_000_000;
+
+#[derive(Debug, Default)]
+pub(crate) struct RecordingSpawner {
+	pub(crate) call: RefCell<Vec<(PathBuf, PathBuf)>>,
+}
+
+pub(crate) struct RealGit;
+
+impl Git for RealGit {
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
+		let program = Program::new("git", &step.directory)
+			.env("GIT_CONFIG_GLOBAL", "/dev/null")
+			.env("GIT_CONFIG_SYSTEM", "/dev/null")
+			.arg_list([
+				"-c",
+				"user.name=t",
+				"-c",
+				"user.email=t@t",
+				"-c",
+				"init.defaultBranch=main",
+			])
+			.arg_list(step.argument.iter().map(String::as_str))
+			.capture_stdout()
+			.capture_stderr_apart();
+		let runtime = tokio::runtime::Builder::new_current_thread()
+			.enable_all()
+			.build()?;
+		let runner = Real::new(UninheritedEnv::NONE);
+		let clock = SystemClock::start();
+		let ended = runtime
+			.block_on(bare_run(&runner, &program, &clock))
+			.map_err(|error| error.source)?;
+		Ok(GitOutput {
+			passed: ended.passed(),
+			stdout: ended.stdout,
+			stderr: ended.stderr_tail.join("\n"),
+		})
+	}
+}
+
+pub(crate) fn real_git(dir: &Path, argument: &[&str]) -> GitOutput {
+	RealGit
+		.run(&GitStep::new(dir, "git", argument))
+		.expect("git")
+}
+
+impl worktree::SeedSpawner for RecordingSpawner {
+	fn spawn(&self, source: &Path, destination: &Path) -> io::Result<()> {
+		self.call
+			.borrow_mut()
+			.push((source.to_path_buf(), destination.to_path_buf()));
+		Ok(())
+	}
+}
 
 pub(crate) struct Sandbox {
 	pub(crate) config_path: PathBuf,
@@ -18,6 +76,7 @@ pub(crate) struct Sandbox {
 	pub(crate) dir: TempDir,
 	pub(crate) git: FakeGit,
 	pub(crate) root: PathBuf,
+	pub(crate) seed_spawner: RecordingSpawner,
 }
 
 impl Sandbox {
@@ -33,6 +92,7 @@ impl Sandbox {
 			dir,
 			git: FakeGit::default(),
 			root,
+			seed_spawner: RecordingSpawner::default(),
 		}
 	}
 
@@ -54,17 +114,28 @@ impl Sandbox {
 	}
 
 	pub(crate) fn session<'a>(&'a self, stdio: &'a mut Stdio, cwd: Option<&Path>) -> Session<'a> {
+		self.session_with(&self.git, stdio, cwd)
+	}
+
+	pub(crate) fn session_with<'a>(
+		&'a self,
+		git: &'a dyn Git,
+		stdio: &'a mut Stdio,
+		cwd: Option<&Path>,
+	) -> Session<'a> {
 		Session {
 			config_path: Some(self.config_path.clone()),
 			cwd: cwd.map(Path::to_path_buf),
 			data_home: Some(self.data_home.clone()),
-			git: &self.git,
+			git,
 			mode: mode(
 				&OutputOption::default(),
 				stdio.terminal(),
 				&ui::UiEnv::default(),
 				&ui::THEME,
 			),
+			now_second: NOW_SECOND,
+			seed_spawner: &self.seed_spawner,
 			stdio,
 		}
 	}
@@ -129,6 +200,7 @@ fn worktree(git_dir: &Path, repo_root: &Path, branch: &str) {
 pub(crate) struct FakeGit {
 	pub(crate) call: RefCell<Vec<Vec<String>>>,
 	pub(crate) output: RefCell<VecDeque<GitOutput>>,
+	pub(crate) create_worktree: RefCell<bool>,
 }
 
 impl FakeGit {
@@ -136,6 +208,7 @@ impl FakeGit {
 		Self {
 			call: RefCell::new(Vec::new()),
 			output: RefCell::new(output.into()),
+			create_worktree: RefCell::new(false),
 		}
 	}
 
@@ -163,6 +236,13 @@ impl FakeGit {
 impl Git for FakeGit {
 	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
 		self.call.borrow_mut().push(step.argument.clone());
+		if *self.create_worktree.borrow()
+			&& step.argument.first().map(String::as_str) == Some("worktree")
+			&& step.argument.get(1).map(String::as_str) == Some("add")
+			&& let Some(argument) = step.argument.get(4)
+		{
+			fs::create_dir_all(argument)?;
+		}
 		let mut output = self.output.borrow_mut();
 		Ok(output.pop_front().unwrap_or_else(|| Self::passed("")))
 	}

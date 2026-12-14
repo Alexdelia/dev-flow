@@ -1,9 +1,10 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use checkout::Checkout;
+use checkout::{Checkout, step};
 use worktree::{
 	AddRequest, DeleteError, DeleteRequest, Existing, FetchMode, JumpError, JumpRequest, PathError,
+	RECENT_SECOND,
 };
 
 use crate::command::{
@@ -28,43 +29,51 @@ pub(crate) fn run(command: &WorktreeCommand, session: &mut Session<'_>) -> Resul
 
 fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	let selected = repo_selection::selected(session, &args.repo)?;
-	let branch = if let Some(branch) = &args.branch {
-		branch.clone()
-	} else {
-		let candidate = selected
-			.checkout
-			.remote_branch_without_worktree_list()
-			.map_err(|error| read_error("cannot read the branches", &error))?;
-		let Some(branch) = choose(session, &candidate)? else {
-			return record_cwd(args.cwd_file.as_deref(), None);
-		};
-		branch
+	let (branch, fetch) = branch_and_fetch(args, session, &selected.checkout)?;
+	let Some(branch) = branch else {
+		return record_cwd(args.cwd_file.as_deref(), None);
 	};
 	let directory = selected.checkout.dir_for(&branch);
 	let existing = existing(&selected.checkout, &branch, &directory)?;
-	let has_remote_branch = selected
-		.checkout
-		.has_remote_branch(&branch)
-		.map_err(|error| read_error("cannot read the remote branches", &error))?;
 	let default_branch = selected.config.default_branch.clone();
 	let start = args
 		.new
 		.then(|| args.start.as_deref().unwrap_or(&default_branch));
 	let request = AddRequest {
-		git_dir: selected.checkout.git_dir(),
+		checkout: &selected.checkout,
 		branch: &branch,
 		directory: &directory,
 		start,
 		default_branch: &default_branch,
-		has_remote_branch,
 		existing,
-		fetch: FetchMode::Strict,
+		fetch,
 	};
 	worktree::add(session.git, &request).map_err(|error| CliError::failure(error.reason()))?;
 	let source_branch = start.unwrap_or(&default_branch);
 	link_and_seed(session, &selected, &directory, source_branch)?;
 	record_cwd(args.cwd_file.as_deref(), Some(&directory))?;
 	session.printed(&directory.display().to_string())
+}
+
+fn branch_and_fetch(
+	args: &AddArgs,
+	session: &mut Session<'_>,
+	checkout: &Checkout,
+) -> Result<(Option<String>, FetchMode), CliError> {
+	if let Some(branch) = &args.branch {
+		return Ok((Some(branch.clone()), FetchMode::Strict));
+	}
+	let git_dir = checkout.git_dir();
+	let fetch_step = worktree::fetch_step(git_dir);
+	let _ = step(session.git, &fetch_step).map_err(|error| CliError::failure(error.reason()))?;
+	let output = step(session.git, &worktree::recent_branch_step(git_dir))
+		.map_err(|error| CliError::failure(error.reason()))?;
+	let checked_out = checkout
+		.worktree_branch_list()
+		.map_err(|error| read_error("cannot read the worktrees", &error))?;
+	let cutoff = session.now_second - RECENT_SECOND;
+	let candidate = worktree::recent_branch_list(&output.stdout, cutoff, &checked_out);
+	Ok((choose(session, &candidate)?, FetchMode::Tolerant))
 }
 
 fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> {
@@ -92,10 +101,10 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 	}
 	let directory =
 		worktree::path(&selected.checkout, &branch).map_err(|error| path_error(&error))?;
-	let tracks_origin = selected
+	let origin_branch = selected
 		.checkout
-		.tracks_origin(&branch)
-		.map_err(|error| read_error("cannot read the upstream", &error))?;
+		.has_remote_branch(&branch)
+		.map_err(|error| read_error("cannot read the remote branches", &error))?;
 	let inside = session
 		.cwd
 		.as_deref()
@@ -107,10 +116,10 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 		branch: &branch,
 		default_branch: &default_branch,
 		force: args.force,
-		tracks_origin,
+		origin_branch,
 	};
 	worktree::delete(session.git, &request).map_err(|error| match &error {
-		DeleteError::Git(_) => CliError::failure(error.reason()),
+		DeleteError::Git(_) | DeleteError::IncompleteCheck => CliError::failure(error.reason()),
 		DeleteError::DefaultBranch(_) | DeleteError::Dirty(_) | DeleteError::Unpushed { .. } => {
 			CliError::usage(error.reason())
 		}
@@ -120,7 +129,7 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 }
 
 fn jump(args: &JumpArgs, session: &mut Session<'_>) -> Result<(), CliError> {
-	let selected = repo_selection::selected(session, &args.repo)?;
+	let selected = repo_selection::selected_checkout(session, &args.repo)?;
 	let branch = if let Some(branch) = &args.branch {
 		Some(branch.clone())
 	} else {
@@ -139,12 +148,15 @@ fn jump(args: &JumpArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		picker: &picker::ABSENT,
 		cwd_file: args.cwd_file.as_deref(),
 	};
-	let _ = worktree::jump(&request).map_err(|error| jump_error(&error))?;
+	let directory = worktree::jump(&request).map_err(|error| jump_error(&error))?;
+	if let Some(directory) = directory {
+		session.printed(&directory.display().to_string())?;
+	}
 	Ok(())
 }
 
 fn link(args: &LinkArgs, session: &mut Session<'_>) -> Result<(), CliError> {
-	let selected = repo_selection::selected(session, &args.repo)?;
+	let selected = repo_selection::selected_checkout(session, &args.repo)?;
 	let target: Vec<PathBuf> = if args.all {
 		selected
 			.checkout
@@ -177,7 +189,7 @@ fn link(args: &LinkArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 }
 
 fn show_path(args: &PathArgs, session: &mut Session<'_>) -> Result<(), CliError> {
-	let selected = repo_selection::selected(session, &args.repo)?;
+	let selected = repo_selection::selected_checkout(session, &args.repo)?;
 	let directory =
 		worktree::path(&selected.checkout, &args.branch).map_err(|error| path_error(&error))?;
 	session.printed(&directory.display().to_string())
@@ -188,8 +200,12 @@ fn copy(args: &SeedArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	let source = session.joined(&args.source);
 	let destination = session.joined(&args.destination);
 	let link_dir = repo_selection::link_directory(session, &selected.name)?;
-	copied(session, &selected, &source, &destination)?;
-	let _failed = linked(session, link_dir.as_deref(), &destination, false)?;
+	let seeded = copied(session, &selected, &source, &destination);
+	let link_failed = linked(session, link_dir.as_deref(), &destination, false)?;
+	seeded?;
+	if link_failed {
+		return Err(CliError::failure("some files could not be linked"));
+	}
 	Ok(())
 }
 

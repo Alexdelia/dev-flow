@@ -44,10 +44,14 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		Some(name) => name.clone(),
 		None => url_name(&args.url)?,
 	};
+	if name.is_empty() {
+		return Err(CliError::usage("the repo name cannot be empty"));
+	}
 	if name.contains('/') || name == "." || name == ".." {
 		return Err(CliError::usage(format!("{name} is not a repo folder name")));
 	}
 	let directory = root.join(&name);
+	let created = !directory.exists();
 	std::fs::create_dir_all(&directory).map_err(|error| {
 		CliError::cant_create(format!("cannot create {}: {error}", directory.display()))
 	})?;
@@ -56,9 +60,26 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 		root: &directory,
 		url: &args.url,
 	};
-	let main_dir = repo::add(&request).map_err(|error| CliError::failure(error.reason()))?;
+	let main_dir = match repo::add(&request) {
+		Ok(main_dir) => main_dir,
+		Err(error) => {
+			if created {
+				cleanup_directory(&directory, &error.reason())?;
+			}
+			return Err(CliError::failure(error.reason()));
+		}
+	};
 	session.warned(&format!("add `devFlow.repo.{name}` to the repo list"))?;
 	session.printed(&main_dir.display().to_string())
+}
+
+fn cleanup_directory(directory: &std::path::Path, original: &str) -> Result<(), CliError> {
+	std::fs::remove_dir_all(directory).map_err(|error| {
+		CliError::io(format!(
+			"{original}; cannot remove {}: {error}",
+			directory.display()
+		))
+	})
 }
 
 fn only_root(list: &repo_list::RepoList) -> Result<PathBuf, CliError> {

@@ -9,7 +9,7 @@ use ui::test_support::scripted_prompter::{ScriptedAnswer, ScriptedPrompter};
 use crate::command::WorktreeCommand;
 use crate::command::{Cli, Command};
 use crate::dispatch::reported;
-use crate::test_support::{Fixture, Sandbox};
+use crate::test_support::{Fixture, NOW_SECOND, Sandbox};
 use crate::worktree_command;
 
 const BARE: &str = r#"{"layout":"bare"}"#;
@@ -153,7 +153,7 @@ fn jump_writes_the_directory_to_the_cwd_file() {
 		fs::read_to_string(&file).expect("cwd file"),
 		directory.display().to_string()
 	);
-	assert_eq!(out(&captured), "");
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn add_records_the_worktree_in_the_cwd_file() {
 }
 
 #[test]
-fn add_of_an_existing_branch_only_fetches() {
+fn add_of_an_existing_branch_touches_no_git() {
 	let sandbox = Sandbox::new();
 	let fixture = dev(&sandbox);
 	let directory = fixture.worktree("feature/x");
@@ -277,10 +277,7 @@ fn add_of_an_existing_branch_only_fetches() {
 	);
 	assert_eq!(exit, Exit::Ok);
 	assert_eq!(out(&captured), format!("{}\n", directory.display()));
-	assert_eq!(
-		sandbox.git.command_list(),
-		[vec!["fetch", "--prune", "--quiet"]]
-	);
+	assert_eq!(sandbox.git.command_list(), [] as [Vec<String>; 0]);
 }
 
 #[test]
@@ -327,6 +324,10 @@ fn delete_inside_the_worktree_moves_to_the_repo_root() {
 	let fixture = dev(&sandbox);
 	let file = cwd_file(&sandbox);
 	let directory = fixture.worktree("feature/x");
+	sandbox.git.output.borrow_mut().extend([
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed("0\n"),
+	]);
 	let mut captured = ui::test_support::captured::captured(None);
 	let exit = ran(
 		&sandbox,
@@ -346,7 +347,13 @@ fn delete_inside_the_worktree_moves_to_the_repo_root() {
 	);
 	let expected = vec![
 		vec!["status", "--porcelain"],
-		vec!["rev-list", "--count", "main..feature/x"],
+		vec![
+			"rev-list",
+			"--count",
+			"feature/x",
+			"^main",
+			"^origin/feature/x",
+		],
 		vec![
 			"worktree",
 			"remove",
@@ -421,6 +428,124 @@ fn link_outside_a_worktree_is_usage() {
 	let exit = ran(&sandbox, &["link"], &fixture.root, &mut captured);
 	assert_eq!(exit, Exit::Usage);
 	assert!(err(&captured).contains("pass --all"));
+}
+
+#[test]
+fn add_picks_a_recent_remote_branch_after_fetching() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	let remote = fixture.root.join(".bare/refs/remotes/origin/feature/new");
+	fs::create_dir_all(remote.parent().expect("parent")).expect("remote dir");
+	fs::write(remote, "0123456789abcdef0123456789abcdef01234567\n").expect("ref");
+	let recent = NOW_SECOND - 10;
+	let old = NOW_SECOND - worktree::RECENT_SECOND - 10;
+	let listing =
+		format!("{recent} origin/feature/new\n{old} origin/stale\n{recent} origin/main\n");
+	sandbox.git.output.borrow_mut().extend([
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed(&listing),
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed(""),
+	]);
+	let directory = fixture.worktree("feature/new");
+	let mut captured = prompted(ScriptedAnswer::Pick(Some(0)));
+	let exit = ran(&sandbox, &["add"], &fixture.worktree("main"), &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+	let directory_text = directory.to_str().expect("utf8");
+	assert_eq!(
+		sandbox.git.command_list(),
+		[
+			vec!["fetch", "--prune", "--quiet"],
+			vec![
+				"for-each-ref",
+				"--sort=-committerdate",
+				"--format=%(committerdate:unix) %(refname:short)",
+				"refs/remotes/origin",
+			],
+			vec![
+				"worktree",
+				"add",
+				"-B",
+				"feature/new",
+				directory_text,
+				"origin/feature/new",
+			],
+			vec![
+				"branch",
+				"--set-upstream-to=origin/feature/new",
+				"feature/new",
+			],
+		]
+	);
+}
+
+#[test]
+fn add_backgrounds_the_seed() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", r#"{"layout":"bare","seed":["target"]}"#);
+	let fixture = sandbox.bare("dev", &["main"]);
+	let source = fixture.worktree("main");
+	fs::create_dir_all(source.join("target")).expect("target");
+	fs::write(source.join("target/app"), "built").expect("app");
+	*sandbox.git.create_worktree.borrow_mut() = true;
+	sandbox.git.output.borrow_mut().extend([
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed(""),
+	]);
+	let directory = fixture.worktree("feature/new");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["add", "feature/new"], &source, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(
+		*sandbox.seed_spawner.call.borrow(),
+		[(source.clone(), directory.clone())]
+	);
+	assert!(!directory.join("target/app").exists());
+}
+
+#[test]
+fn jump_without_a_cwd_file_prints_the_directory() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let directory = fixture.worktree("feature/x");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["jump", "feature/x"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+}
+
+#[test]
+fn path_jump_and_link_work_without_a_repo_entry() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("secret", &["main", "feature/x"]);
+	let feature = fixture.worktree("feature/x");
+	let main = fixture.worktree("main");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["path", "feature/x"], &main, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", feature.display()));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["jump", "feature/x"], &main, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", feature.display()));
+	let link_dir = sandbox.link_dir("secret");
+	fs::create_dir_all(&link_dir).expect("link dir");
+	fs::write(link_dir.join("CLAUDE.md"), "rules").expect("declared");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["link"], &main, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(
+		fs::read_link(main.join("CLAUDE.md")).expect("link"),
+		link_dir.join("CLAUDE.md")
+	);
 }
 
 #[test]

@@ -5,6 +5,7 @@ mod mount;
 mod picker;
 mod repo_command;
 mod repo_selection;
+mod seed_process;
 mod worktree_command;
 mod worktree_seed;
 

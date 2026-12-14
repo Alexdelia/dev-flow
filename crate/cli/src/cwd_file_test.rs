@@ -1,4 +1,7 @@
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
 
 use tempfile::TempDir;
 
@@ -23,6 +26,16 @@ fn an_empty_directory_empties_the_file() {
 	fs::write(&file, "/stale").expect("stale");
 	record(Some(&file), None).expect("record");
 	assert_eq!(fs::read_to_string(&file).expect("cwd file"), "");
+}
+
+#[test]
+fn records_the_raw_path_bytes() {
+	let dir = TempDir::new().expect("temp dir");
+	let file = dir.path().join("cwd");
+	let raw = b"/tmp/\xffdir";
+	let target = PathBuf::from(OsString::from_vec(raw.to_vec()));
+	record(Some(&file), Some(&target)).expect("record");
+	assert_eq!(fs::read(&file).expect("cwd file"), raw);
 }
 
 #[test]

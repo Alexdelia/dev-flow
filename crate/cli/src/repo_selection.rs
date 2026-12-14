@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use checkout::Checkout;
 use clap::Args;
@@ -29,28 +30,91 @@ pub(crate) struct Selected {
 pub(crate) fn selected(session: &Session<'_>, arg: &RepoArg) -> Result<Selected, CliError> {
 	let list = loaded(session)?;
 	let name = name_of(&list, session, arg)?;
+	selected_named(&list, &name)
+}
+
+pub(crate) fn selected_checkout(
+	session: &Session<'_>,
+	arg: &RepoArg,
+) -> Result<Selected, CliError> {
+	if let Some(name) = &arg.repo {
+		let list = loaded(session)?;
+		return selected_named(&list, name);
+	}
+	let list = loaded(session);
+	if let Ok(list) = &list
+		&& let Some(cwd) = session.cwd.as_deref()
+		&& let Ok(name) = list.repo_name_for_path(cwd)
+		&& let Ok(config) = list.repo(&name)
+	{
+		if config.layout == Layout::Plain {
+			return Err(plain_error(&name));
+		}
+		return selected_named(list, &name);
+	}
+	let cwd = session.cwd.as_deref().ok_or_else(|| {
+		CliError::usage(format!("cannot read the current directory, {REPO_HINT}"))
+	})?;
+	discovered(cwd).ok_or_else(|| match list {
+		Err(error) => error,
+		Ok(_) => CliError::usage(format!(
+			"{} is in no bare checkout; {REPO_HINT}",
+			cwd.display()
+		)),
+	})
+}
+
+fn selected_named(list: &RepoList, name: &str) -> Result<Selected, CliError> {
 	let config = list
-		.repo(&name)
+		.repo(name)
 		.map_err(|error| CliError::usage(error.reason()))?
 		.clone();
 	if config.layout == Layout::Plain {
-		return Err(CliError::usage(format!(
-			"{name} is a plain checkout, it has no worktree"
-		)));
+		return Err(plain_error(name));
 	}
 	let directory = list
-		.root_for_repo(&name)
+		.root_for_repo(name)
 		.map_err(|error| CliError::usage(error.reason()))?
 		.path
-		.join(&name);
+		.join(name);
 	let checkout = Checkout::open(directory.clone())
 		.map_err(|error| CliError::io(format!("cannot read {}: {error}", directory.display())))?;
 	Ok(Selected {
 		checkout,
 		config,
 		directory,
-		name,
+		name: name.to_owned(),
 	})
+}
+
+fn discovered(cwd: &Path) -> Option<Selected> {
+	cwd.ancestors()
+		.filter(|ancestor| !ancestor.as_os_str().is_empty())
+		.find_map(|ancestor| {
+			let checkout = Checkout::open(ancestor.to_path_buf()).ok()?;
+			let name = ancestor.file_name()?.to_string_lossy().into_owned();
+			Some(Selected {
+				checkout,
+				config: default_config(),
+				directory: ancestor.to_path_buf(),
+				name,
+			})
+		})
+}
+
+fn default_config() -> RepoConfig {
+	RepoConfig {
+		layout: Layout::Bare,
+		default_branch: String::from("main"),
+		link: BTreeMap::new(),
+		seed: Vec::new(),
+		prune: Vec::new(),
+		hook: true,
+	}
+}
+
+fn plain_error(name: &str) -> CliError {
+	CliError::usage(format!("{name} is a plain checkout, it has no worktree"))
 }
 
 pub(crate) fn loaded(session: &Session<'_>) -> Result<RepoList, CliError> {

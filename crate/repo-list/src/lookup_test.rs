@@ -69,13 +69,10 @@ fn worktree_beside_main_resolves_the_same_repo() {
 fn deeper_root_wins() {
 	let dir = TempDir::new().expect("temp dir");
 	let work = dir.path().join("dev");
-	let nested = work.join("black-mamba/main");
+	let nested = work.join("sample/main");
 	fs::create_dir_all(&nested).expect("nested");
 	let list = list(vec![root(dir.path(), None), root(&work, Some(dir.path()))]);
-	assert_eq!(
-		list.repo_name_for_path(&nested).expect("repo"),
-		"black-mamba"
-	);
+	assert_eq!(list.repo_name_for_path(&nested).expect("repo"), "sample");
 }
 
 #[test]

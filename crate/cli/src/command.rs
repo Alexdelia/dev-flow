@@ -142,5 +142,5 @@ pub(crate) struct SeedArgs {
 
 #[must_use]
 pub fn command() -> clap::Command {
-	<Cli as clap::CommandFactory>::command()
+	app::command::<Cli>(crate::mount::APP, app::unaugmented)
 }

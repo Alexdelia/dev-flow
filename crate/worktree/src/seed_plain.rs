@@ -19,7 +19,7 @@ pub(crate) fn copy_plain(
 ) -> io::Result<()> {
 	let staging = staging(destination);
 	discard(&staging);
-	let copied = copy_tree(root, source, &staging, prune)
+	let copied = copy_tree(observer, root, source, &staging, prune)
 		.and_then(|()| moved(observer, &staging, destination));
 	if copied.is_err() {
 		discard(&staging);

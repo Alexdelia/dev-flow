@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
@@ -331,6 +331,42 @@ fn a_gone_destination_is_reported_and_warned() {
 		"{:?}",
 		recording.message()
 	);
+}
+
+#[derive(Debug, Default)]
+struct CancelAfterFirst {
+	call: Cell<usize>,
+}
+
+impl Observer for CancelAfterFirst {
+	fn cancelled(&self) -> bool {
+		let count = self.call.get();
+		self.call.set(count + 1);
+		count > 0
+	}
+}
+
+#[test]
+fn a_cancelled_seed_stops_between_entries() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	write(&source.join("other/file"), "file");
+	let observer = CancelAfterFirst::default();
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target"), PathBuf::from("other")],
+		observer: &observer,
+	};
+	let report = seed(&request);
+	assert!(report.cancelled);
+	assert_eq!(report.copied, [] as [PathBuf; 0]);
+	assert!(!destination.join("target").exists());
+	assert!(!destination.join("other").exists());
 }
 
 #[test]

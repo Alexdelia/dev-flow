@@ -38,7 +38,7 @@ fn link_and_seed_parse() {
 		"repo": {
 			"nixconf": {
 				"layout": "bare",
-				"default_branch": "develop",
+				"default_branch": "release",
 				"hook": false,
 				"link": { "AGENTS.md": "/nix/store/agents.md" },
 				"seed": ["target"]
@@ -47,7 +47,7 @@ fn link_and_seed_parse() {
 	}"#;
 	let repo = RepoList::parse(text).expect("full list");
 	let nixconf = repo.repo("nixconf").expect("repo");
-	assert_eq!(nixconf.default_branch, "develop");
+	assert_eq!(nixconf.default_branch, "release");
 	assert!(!nixconf.hook);
 	assert_eq!(
 		nixconf.link.get("AGENTS.md").map(|path| path.to_str()),
