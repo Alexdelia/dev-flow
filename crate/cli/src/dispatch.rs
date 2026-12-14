@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 use app::{Context, Exit};
 use checkout::{Git, GitOutput, GitStep};
 use clock::{Clock as _, SystemClock};
-use exec::bare_run;
+use exec::{BareEnd, bare_run};
 use proc::{Program, Runner};
 use tokio::runtime::Runtime;
 use ui::{Mode, OutputOption, Stdio};
 use worktree::SeedSpawner;
 
 use crate::command::{Cli, Command};
+use crate::direnv::Direnv;
 use crate::seed_process::ProcessSeedSpawner;
 use crate::{mount, repo_command, worktree_command};
 
@@ -24,6 +25,7 @@ pub(crate) struct Session<'a> {
 	pub(crate) cwd: Option<PathBuf>,
 	pub(crate) data_home: Option<PathBuf>,
 	pub(crate) git: &'a dyn Git,
+	pub(crate) direnv: &'a dyn Direnv,
 	pub(crate) mode: Mode,
 	pub(crate) now_second: i64,
 	pub(crate) seed_spawner: &'a dyn SeedSpawner,
@@ -133,6 +135,7 @@ pub(crate) fn dispatch(
 		cwd: context.env.cwd.as_ref().ok().cloned(),
 		data_home: data_home(context.env.home.as_deref()),
 		git: &git,
+		direnv: &git,
 		mode,
 		now_second: clock.now().as_second(),
 		seed_spawner: &seed_spawner,
@@ -172,20 +175,43 @@ struct ProcessGit<'a> {
 	runtime: Runtime,
 }
 
+impl ProcessGit<'_> {
+	fn run_program(&self, program: &Program) -> io::Result<BareEnd> {
+		self.runtime
+			.block_on(bare_run(self.runner, program, &self.clock))
+			.map_err(|error| error.source)
+	}
+}
+
 impl Git for ProcessGit<'_> {
 	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
 		let program = Program::new("git", &step.directory)
 			.arg_list(step.argument.iter().map(String::as_str))
 			.capture_stdout()
 			.capture_stderr_apart();
-		let ended = self
-			.runtime
-			.block_on(bare_run(self.runner, &program, &self.clock))
-			.map_err(|error| error.source)?;
+		let ended = self.run_program(&program)?;
 		Ok(GitOutput {
 			passed: ended.passed(),
 			stderr: ended.stderr_tail.join("\n"),
 			stdout: ended.stdout,
 		})
+	}
+}
+
+impl Direnv for ProcessGit<'_> {
+	fn allow(&self, directory: &Path) -> io::Result<()> {
+		let program = Program::new("direnv", directory)
+			.arg("allow")
+			.arg(directory);
+		let ended = self.run_program(&program)?;
+		if ended.passed() {
+			return Ok(());
+		}
+		let message = if ended.stderr_tail.is_empty() {
+			String::from("direnv allow failed")
+		} else {
+			format!("direnv allow failed: {}", ended.stderr_tail.join("\n"))
+		};
+		Err(io::Error::other(message))
 	}
 }

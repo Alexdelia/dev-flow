@@ -51,7 +51,13 @@ fn lock_file(
 		if observer.cancelled() {
 			return Err(io::Error::from(io::ErrorKind::Interrupted));
 		}
-		if let Some(taken) = LockFile::try_exclusive(&lock)? {
+		let taken = LockFile::try_exclusive(&lock).map_err(|error| {
+			io::Error::new(
+				error.kind(),
+				format!("cannot create {}: {error}", lock.display()),
+			)
+		})?;
+		if let Some(taken) = taken {
 			return Ok(Some(taken));
 		}
 		if clock.elapsed().saturating_sub(started) >= limit {

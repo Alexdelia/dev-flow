@@ -51,8 +51,21 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	worktree::add(session.git, &request).map_err(|error| CliError::failure(error.reason()))?;
 	let source_branch = start.unwrap_or(&default_branch);
 	link_and_seed(session, &selected, &directory, source_branch)?;
+	allow_direnv(session, &directory)?;
 	record_cwd(args.cwd_file.as_deref(), Some(&directory))?;
 	session.printed(&directory.display().to_string())
+}
+
+fn allow_direnv(session: &Session<'_>, directory: &Path) -> Result<(), CliError> {
+	if !directory.join("flake.nix").is_file() {
+		return Ok(());
+	}
+	session.direnv.allow(directory).map_err(|error| {
+		CliError::failure(format!(
+			"direnv allow {} failed: {error}",
+			directory.display()
+		))
+	})
 }
 
 fn branch_and_fetch(

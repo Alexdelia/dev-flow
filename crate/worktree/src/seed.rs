@@ -38,6 +38,10 @@ impl SeedReport {
 
 #[must_use]
 pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
+	seed_clocked(request, &SystemClock::start())
+}
+
+pub(crate) fn seed_clocked(request: &SeedRequest<'_>, clock: &dyn Clock) -> SeedReport {
 	let mut report = SeedReport::default();
 	if !request.source.is_dir() || request.source == request.destination {
 		return report;
@@ -46,7 +50,6 @@ pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
 		gone(request, &mut report);
 		return report;
 	}
-	let clock = SystemClock::start();
 	for entry in &request.entry {
 		if request.observer.cancelled() {
 			report.cancelled = true;
@@ -67,7 +70,7 @@ pub fn seed(request: &SeedRequest<'_>) -> SeedReport {
 			continue;
 		}
 		request.observer.started(entry);
-		match copied(request, &clock, entry) {
+		match copied(request, clock, entry) {
 			Ok(()) => {
 				request.observer.finished(entry, SeedOutcome::Copied);
 				report.copied.push(entry.clone());

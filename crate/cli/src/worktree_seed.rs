@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use checkout::{Git, GitStep, step};
-use worktree::{Observer, Placement, SeedMode, SeedRequest};
+use worktree::{LinkRecordError, Observer, Placement, SeedMode, SeedRequest};
 
 use crate::dispatch::{CliError, Session};
 use crate::repo_selection::{self, Selected};
@@ -95,9 +95,7 @@ pub(crate) fn linked(
 	let Some(link_dir) = link_dir else {
 		return Ok(false);
 	};
-	let report = worktree::link_into(link_dir, worktree).map_err(|error| {
-		CliError::io(format!("cannot link into {}: {error}", worktree.display()))
-	})?;
+	let report = worktree::link_into(link_dir, worktree);
 	for item in &report.item {
 		let text = format!("{} {}", item.relative.display(), placement(item.placement));
 		if verbose {
@@ -105,6 +103,18 @@ pub(crate) fn linked(
 		} else if item.placement == Placement::Failed {
 			session.warned(&text)?;
 		}
+	}
+	if let Some(error) = &report.record_error {
+		let message = match error {
+			LinkRecordError::Read { record, error } => {
+				format!("cannot read the link record {}: {error}", record.display())
+			}
+			LinkRecordError::Write { record, error } => format!(
+				"cannot update the link record {}: {error}",
+				record.display()
+			),
+		};
+		session.warned(&message)?;
 	}
 	Ok(report.failed())
 }

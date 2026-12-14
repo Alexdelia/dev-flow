@@ -1,5 +1,6 @@
 mod command;
 mod cwd_file;
+mod direnv;
 mod dispatch;
 mod mount;
 mod picker;

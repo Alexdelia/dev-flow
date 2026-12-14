@@ -11,6 +11,7 @@ use proc::{Program, Real, UninheritedEnv};
 use tempfile::TempDir;
 use ui::{OutputOption, Stdio, mode};
 
+use crate::direnv::Direnv;
 use crate::dispatch::Session;
 
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -70,9 +71,26 @@ impl worktree::SeedSpawner for RecordingSpawner {
 	}
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct RecordingDirenv {
+	pub(crate) call: RefCell<Vec<PathBuf>>,
+	pub(crate) fail: RefCell<bool>,
+}
+
+impl Direnv for RecordingDirenv {
+	fn allow(&self, directory: &Path) -> io::Result<()> {
+		self.call.borrow_mut().push(directory.to_path_buf());
+		if *self.fail.borrow() {
+			return Err(io::Error::other("direnv allow failed"));
+		}
+		Ok(())
+	}
+}
+
 pub(crate) struct Sandbox {
 	pub(crate) config_path: PathBuf,
 	pub(crate) data_home: PathBuf,
+	pub(crate) direnv: RecordingDirenv,
 	pub(crate) dir: TempDir,
 	pub(crate) git: FakeGit,
 	pub(crate) root: PathBuf,
@@ -89,6 +107,7 @@ impl Sandbox {
 		Self {
 			config_path: dir.path().join("config/dev-flow/repo-list.json"),
 			data_home,
+			direnv: RecordingDirenv::default(),
 			dir,
 			git: FakeGit::default(),
 			root,
@@ -128,6 +147,7 @@ impl Sandbox {
 			cwd: cwd.map(Path::to_path_buf),
 			data_home: Some(self.data_home.clone()),
 			git,
+			direnv: &self.direnv,
 			mode: mode(
 				&OutputOption::default(),
 				stdio.terminal(),
@@ -199,6 +219,7 @@ fn worktree(git_dir: &Path, repo_root: &Path, branch: &str) {
 #[derive(Debug, Default)]
 pub(crate) struct FakeGit {
 	pub(crate) call: RefCell<Vec<Vec<String>>>,
+	pub(crate) flake_nix: RefCell<bool>,
 	pub(crate) output: RefCell<VecDeque<GitOutput>>,
 	pub(crate) create_worktree: RefCell<bool>,
 }
@@ -207,6 +228,7 @@ impl FakeGit {
 	pub(crate) fn answering(output: Vec<GitOutput>) -> Self {
 		Self {
 			call: RefCell::new(Vec::new()),
+			flake_nix: RefCell::new(false),
 			output: RefCell::new(output.into()),
 			create_worktree: RefCell::new(false),
 		}
@@ -242,6 +264,9 @@ impl Git for FakeGit {
 			&& let Some(argument) = step.argument.get(4)
 		{
 			fs::create_dir_all(argument)?;
+			if *self.flake_nix.borrow() {
+				fs::write(Path::new(argument).join("flake.nix"), "")?;
+			}
 		}
 		let mut output = self.output.borrow_mut();
 		Ok(output.pop_front().unwrap_or_else(|| Self::passed("")))

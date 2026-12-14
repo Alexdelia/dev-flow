@@ -10,7 +10,7 @@ const CLAUDE: &str = "CLAUDE.md";
 const NESTED: &str = "backend/CLAUDE.md";
 
 fn link(fake: &FakeWorktree, worktree: &Path) -> crate::LinkReport {
-	link_into(&fake.link_dir(), worktree).expect("link")
+	link_into(&fake.link_dir(), worktree)
 }
 
 fn record_lines(record: &Path) -> Vec<String> {
@@ -188,11 +188,61 @@ fn a_file_where_a_dir_is_needed_fails_that_entry_only() {
 }
 
 #[test]
-fn an_unreadable_record_is_an_error() {
+fn an_unreadable_record_is_reported_and_the_links_are_still_placed() {
+	let fake = FakeWorktree::new();
+	let worktree = fake.worktree();
+	let _ = fake.declare(CLAUDE);
+	fs::create_dir(FakeWorktree::record(&worktree)).expect("dir in place of record");
+	let report = link_into(&fake.link_dir(), &worktree);
+	assert!(report.failed());
+	assert_eq!(report.item.len(), 1);
+	assert_eq!(report.item[0].placement, crate::Placement::Linked);
+	assert!(matches!(
+		report.record_error,
+		Some(crate::LinkRecordError::Read { .. })
+	));
+	assert_eq!(
+		fs::read_link(worktree.join(CLAUDE)).expect("link"),
+		fake.link_dir().join(CLAUDE)
+	);
+}
+
+#[test]
+fn an_unreadable_record_is_reported_when_nothing_is_declared() {
 	let fake = FakeWorktree::new();
 	let worktree = fake.worktree();
 	fs::create_dir(FakeWorktree::record(&worktree)).expect("dir in place of record");
-	assert!(link_into(&fake.link_dir(), &worktree).is_err());
+	let report = link_into(&fake.link_dir(), &worktree);
+	assert!(report.failed());
+	assert_eq!(report.item.len(), 0);
+	assert!(matches!(
+		report.record_error,
+		Some(crate::LinkRecordError::Read { .. })
+	));
+}
+
+#[test]
+fn an_unwritable_record_is_reported_and_the_links_are_still_placed() {
+	let fake = FakeWorktree::new();
+	let worktree = fake.worktree();
+	let record = FakeWorktree::record(&worktree);
+	let _ = fake.declare(CLAUDE);
+	use std::os::unix::fs::PermissionsExt as _;
+	let metadata = record.parent().expect("metadata").to_path_buf();
+	fs::set_permissions(&metadata, fs::Permissions::from_mode(0o500)).expect("read only");
+	let report = link_into(&fake.link_dir(), &worktree);
+	fs::set_permissions(&metadata, fs::Permissions::from_mode(0o700)).expect("writable");
+	assert!(report.failed());
+	assert_eq!(report.item[0].placement, crate::Placement::Linked);
+	assert!(matches!(
+		report.record_error,
+		Some(crate::LinkRecordError::Write { .. })
+	));
+	assert!(!record.exists());
+	assert_eq!(
+		fs::read_link(worktree.join(CLAUDE)).expect("link"),
+		fake.link_dir().join(CLAUDE)
+	);
 }
 
 #[test]

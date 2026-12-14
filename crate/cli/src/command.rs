@@ -38,7 +38,10 @@ pub(crate) enum WorktreeCommand {
 	Link(LinkArgs),
 	#[command(about = "print the directory of a worktree")]
 	Path(PathArgs),
-	#[command(about = "copy the ignored entries of a worktree into another")]
+	#[command(
+		about = "copy the ignored entries of a worktree into another",
+		hide = true
+	)]
 	Seed(SeedArgs),
 }
 

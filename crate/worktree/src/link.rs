@@ -27,16 +27,32 @@ pub struct LinkItem {
 }
 
 #[derive(Debug)]
+pub enum LinkRecordError {
+	Read { record: PathBuf, error: io::Error },
+	Write { record: PathBuf, error: io::Error },
+}
+
+#[derive(Debug)]
 pub struct LinkReport {
 	pub item: Vec<LinkItem>,
+	pub record_error: Option<LinkRecordError>,
 }
 
 impl LinkReport {
+	fn empty() -> Self {
+		Self {
+			item: Vec::new(),
+			record_error: None,
+		}
+	}
+
 	#[must_use]
 	pub fn failed(&self) -> bool {
-		self.item
-			.iter()
-			.any(|item| item.placement == Placement::Failed)
+		self.record_error.is_some()
+			|| self
+				.item
+				.iter()
+				.any(|item| item.placement == Placement::Failed)
 	}
 
 	#[must_use]
@@ -49,11 +65,11 @@ impl LinkReport {
 	}
 }
 
-pub fn link_into(link_dir: &Path, worktree: &Path) -> io::Result<LinkReport> {
+pub fn link_into(link_dir: &Path, worktree: &Path) -> LinkReport {
 	if !worktree.is_dir() {
-		return Ok(LinkReport { item: Vec::new() });
+		return LinkReport::empty();
 	}
-	let recorded = read_recorded(worktree)?;
+	let (recorded, read_error) = recorded(worktree);
 	let declared = declared_file_list(link_dir, Path::new(""));
 	let mut item = Vec::new();
 	for relative in recorded
@@ -67,15 +83,32 @@ pub fn link_into(link_dir: &Path, worktree: &Path) -> io::Result<LinkReport> {
 	for state in &state_list {
 		item.push(place(link_dir, worktree, state));
 	}
-	if state_list.is_empty() && item.is_empty() {
-		return Ok(LinkReport { item });
+	if state_list.is_empty() && item.is_empty() && recorded.is_empty() && read_error.is_none() {
+		return LinkReport::empty();
 	}
-	if let Some(record) = record_path(worktree) {
-		let report = LinkReport { item };
-		write_record(&record, &report.recorded())?;
-		return Ok(report);
+	let mut report = LinkReport {
+		item,
+		record_error: read_error,
+	};
+	if report.record_error.is_none()
+		&& let Some(record) = record_path(worktree)
+	{
+		let kept = report.recorded();
+		report.record_error = write_record(&record, &kept)
+			.err()
+			.map(|error| LinkRecordError::Write { record, error });
 	}
-	Ok(LinkReport { item })
+	report
+}
+
+fn recorded(worktree: &Path) -> (Vec<PathBuf>, Option<LinkRecordError>) {
+	match read_recorded(worktree) {
+		Ok(recorded) => (recorded, None),
+		Err(error) => {
+			let record = record_path(worktree).unwrap_or_default();
+			(Vec::new(), Some(LinkRecordError::Read { record, error }))
+		}
+	}
 }
 
 fn removed_item(link_dir: &Path, worktree: &Path, relative: &Path) -> LinkItem {

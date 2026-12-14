@@ -2,11 +2,14 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use clock::{Clock as _, ManualClock, SystemClock};
 use lockfile::LockFile;
 use tempfile::TempDir;
 
 use crate::observer::{Observer, SeedOutcome};
+use crate::seed::seed_clocked;
 use crate::{SeedRequest, seed};
 
 struct Fixture {
@@ -395,4 +398,172 @@ fn a_file_entry_is_copied_and_keeps_its_mode() {
 			& 0o777,
 		0o755
 	);
+}
+
+#[test]
+fn seed_drops_a_cargo_target_whose_copy_fails() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/locked/app"), "binary");
+	let locked_dir = source.join("target/debug/locked");
+	fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o000)).expect("mode");
+	let recording = Recording::default();
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &recording,
+	};
+	let report = seed(&request);
+	fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o700)).expect("restore");
+	assert!(report.any_failed());
+	assert_eq!(report.failed, [PathBuf::from("target")]);
+	assert!(!destination.join("target").exists());
+	assert!(!recording.message().is_empty());
+}
+
+#[test]
+fn seed_drops_a_cargo_target_whose_lock_cannot_be_created() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	let source_debug = source.join("target/debug");
+	fs::set_permissions(&source_debug, fs::Permissions::from_mode(0o500)).expect("mode");
+	let source_recording = Recording::default();
+	let source_request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &source_recording,
+	};
+	let source_report = seed(&source_request);
+	fs::set_permissions(&source_debug, fs::Permissions::from_mode(0o700)).expect("restore");
+	assert!(source_report.any_failed());
+	assert_eq!(source_report.failed, [PathBuf::from("target")]);
+	assert!(!destination.join("target").exists());
+	assert!(
+		source_recording
+			.message()
+			.iter()
+			.any(|message| message.contains("cannot create")),
+		"{:?}",
+		source_recording.message()
+	);
+	fs::set_permissions(&destination, fs::Permissions::from_mode(0o500)).expect("mode");
+	let destination_recording = Recording::default();
+	let destination_request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &destination_recording,
+	};
+	let destination_report = seed(&destination_request);
+	fs::set_permissions(&destination, fs::Permissions::from_mode(0o700)).expect("restore");
+	assert!(destination_report.any_failed());
+	assert_eq!(destination_report.failed, [PathBuf::from("target")]);
+	assert!(!destination.join("target").exists());
+	assert!(
+		destination_recording
+			.message()
+			.iter()
+			.any(|message| message.contains("cannot create")),
+		"{:?}",
+		destination_recording.message()
+	);
+}
+
+struct Ticking<'a> {
+	clock: &'a ManualClock,
+	message: RefCell<Vec<String>>,
+}
+
+impl Observer for Ticking<'_> {
+	fn cancelled(&self) -> bool {
+		self.clock.advance(Duration::from_secs(601));
+		false
+	}
+
+	fn warn(&self, message: &str) {
+		self.message.borrow_mut().push(message.to_owned());
+	}
+}
+
+#[test]
+fn seed_skips_a_locked_cargo_target() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	let lock = source.join("target/debug/.cargo-lock");
+	let _held = LockFile::try_exclusive(&lock).expect("lock").expect("held");
+	let clock = ManualClock::at(SystemClock::start().now());
+	let observer = Ticking {
+		clock: &clock,
+		message: RefCell::new(Vec::new()),
+	};
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &observer,
+	};
+	let report = seed_clocked(&request, &clock);
+	assert!(!report.cancelled);
+	assert!(report.any_failed());
+	assert_eq!(report.failed, [PathBuf::from("target")]);
+	assert!(!destination.join("target").exists());
+	assert!(
+		observer
+			.message
+			.borrow()
+			.iter()
+			.any(|message| message.contains("is still locked")),
+		"{:?}",
+		observer.message.borrow()
+	);
+}
+
+struct CancelAt {
+	call: Cell<usize>,
+}
+
+impl Observer for CancelAt {
+	fn cancelled(&self) -> bool {
+		let count = self.call.get();
+		self.call.set(count + 1);
+		count >= 3
+	}
+}
+
+#[test]
+fn seed_interrupted_while_waiting_for_the_source_lock_drops_the_destination() {
+	let fixture = Fixture::new();
+	let source = fixture.source();
+	let destination = fixture.destination();
+	write(&source.join("target/debug/app"), "binary");
+	let lock = source.join("target/debug/.cargo-lock");
+	let _held = LockFile::try_exclusive(&lock).expect("lock").expect("held");
+	let observer = CancelAt { call: Cell::new(0) };
+	let request = SeedRequest {
+		source: &source,
+		destination: &destination,
+		link_dir: None,
+		prune: &[],
+		entry: vec![PathBuf::from("target")],
+		observer: &observer,
+	};
+	let report = seed(&request);
+	assert!(report.cancelled);
+	assert!(!report.any_failed());
+	assert!(!destination.join("target").exists());
 }

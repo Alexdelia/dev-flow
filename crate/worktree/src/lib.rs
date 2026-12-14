@@ -26,7 +26,7 @@ pub use delete::{
 	step_list as delete_step_list, verdict,
 };
 pub use jump::{JumpError, JumpRequest, Picker, jump};
-pub use link::{LinkItem, LinkReport, Placement, link_into};
+pub use link::{LinkItem, LinkRecordError, LinkReport, Placement, link_into};
 pub use link_record::{
 	LEGACY_RECORD_FILE, RECORD_FILE, legacy_record_path, read_record, read_recorded, record_path,
 	write_record,
