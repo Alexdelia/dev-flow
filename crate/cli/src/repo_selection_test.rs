@@ -2,7 +2,7 @@ use std::fs;
 
 use app::Exit;
 
-use crate::repo_selection::{RepoArg, selected};
+use crate::repo_selection::{RepoArg, selected, selected_checkout};
 use crate::test_support::Sandbox;
 
 fn repo_arg(name: Option<&str>) -> RepoArg {
@@ -82,4 +82,47 @@ fn a_bare_repo_without_a_git_dir_is_io_error() {
 	let session = sandbox.session(&mut captured.stdio, None);
 	let error = selected(&session, &repo_arg(Some("dev"))).expect_err("no git dir");
 	assert_eq!(error.exit, Exit::IoError);
+}
+
+#[test]
+fn a_missing_repo_list_stops_the_cwd_selection() {
+	let sandbox = Sandbox::new();
+	let fixture = sandbox.bare("secret", &["main"]);
+	let mut captured = ui::test_support::captured::captured(None);
+	let session = sandbox.session(&mut captured.stdio, Some(&fixture.worktree("main")));
+	let error = selected_checkout(&session, &repo_arg(None)).expect_err("missing list");
+	assert_eq!(error.exit, Exit::Usage);
+	assert!(error.message.contains("no repo list"), "{}", error.message);
+}
+
+#[test]
+fn a_malformed_repo_list_stops_the_cwd_selection() {
+	let sandbox = Sandbox::new();
+	sandbox.write_list("{not json");
+	let fixture = sandbox.bare("secret", &["main"]);
+	let mut captured = ui::test_support::captured::captured(None);
+	let session = sandbox.session(&mut captured.stdio, Some(&fixture.worktree("main")));
+	let error = selected_checkout(&session, &repo_arg(None)).expect_err("malformed list");
+	assert_eq!(error.exit, Exit::Usage);
+	assert!(
+		error.message.contains("repo-list.json"),
+		"{}",
+		error.message
+	);
+}
+
+#[test]
+fn an_unknown_repo_list_version_stops_the_cwd_selection() {
+	let sandbox = Sandbox::new();
+	sandbox.write_list(r#"{"version":9,"root":[],"repo":{}}"#);
+	let fixture = sandbox.bare("secret", &["main"]);
+	let mut captured = ui::test_support::captured::captured(None);
+	let session = sandbox.session(&mut captured.stdio, Some(&fixture.worktree("main")));
+	let error = selected_checkout(&session, &repo_arg(None)).expect_err("version");
+	assert_eq!(error.exit, Exit::Usage);
+	assert!(
+		error.message.contains("rebuild dev-flow"),
+		"{}",
+		error.message
+	);
 }

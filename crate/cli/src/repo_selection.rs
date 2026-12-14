@@ -37,30 +37,26 @@ pub(crate) fn selected_checkout(
 	session: &Session<'_>,
 	arg: &RepoArg,
 ) -> Result<Selected, CliError> {
+	let list = loaded(session)?;
 	if let Some(name) = &arg.repo {
-		let list = loaded(session)?;
 		return selected_named(&list, name);
 	}
-	let list = loaded(session);
-	if let Ok(list) = &list
-		&& let Some(cwd) = session.cwd.as_deref()
-		&& let Ok(name) = list.repo_name_for_path(cwd)
+	let cwd = session.cwd.as_deref().ok_or_else(|| {
+		CliError::usage(format!("cannot read the current directory, {REPO_HINT}"))
+	})?;
+	if let Ok(name) = list.repo_name_for_path(cwd)
 		&& let Ok(config) = list.repo(&name)
 	{
 		if config.layout == Layout::Plain {
 			return Err(plain_error(&name));
 		}
-		return selected_named(list, &name);
+		return selected_named(&list, &name);
 	}
-	let cwd = session.cwd.as_deref().ok_or_else(|| {
-		CliError::usage(format!("cannot read the current directory, {REPO_HINT}"))
-	})?;
-	discovered(cwd).ok_or_else(|| match list {
-		Err(error) => error,
-		Ok(_) => CliError::usage(format!(
+	discovered(cwd).ok_or_else(|| {
+		CliError::usage(format!(
 			"{} is in no bare checkout; {REPO_HINT}",
 			cwd.display()
-		)),
+		))
 	})
 }
 
