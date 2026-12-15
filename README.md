@@ -5,7 +5,7 @@ Worktree lifecycle for personal repos: `dev-flow worktree add|delete|path|jump|l
 Two bare layouts are read, never migrated:
 
 - `<root>/.bare` git dir, `<root>/.git` file (`gitdir: ./.bare`), worktrees at `<root>/<branch-dir>`
-- bare at `<root>` itself, worktrees at `<root>/worktrees/<name>` (`~/p/nixconf`, `~/p/cureety-home`)
+- bare at `<root>` itself, worktrees at `<root>/worktrees/<name>`
 
 Branch to folder: `branch` with `/` replaced by `-`.
 

@@ -1,0 +1,28 @@
+---
+source: crate/cli/src/cli_test.rs
+expression: help
+---
+worktree lifecycle for personal repos
+
+Usage: dev-flow [OPTIONS] <COMMAND>
+
+Commands:
+  config    user config file
+  doctor    check the tools this app needs
+  exec      run a program as one logged task
+  replay    show a past run again
+  report    show the final state of a run, waiting for one still in progress
+  shell     shell integration
+  worktree  worktree lifecycle
+  repo      repo checkout on disk
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     print help
+  -V, --version  print version
+
+Output options:
+      --color <WHEN>  when to use color [possible values: auto, always, never]
+      --live <WHEN>   when to draw the live terminal view [possible values: auto, always, never]
+      --markup        print styles as readable tags
+      --glyphs <SET>  icon set [possible values: nerd, ascii]

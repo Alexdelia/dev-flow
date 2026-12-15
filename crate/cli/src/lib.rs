@@ -1,17 +1,31 @@
-use clap::Command;
+mod command;
+mod cwd_file;
+mod direnv;
+mod dispatch;
+mod mount;
+mod picker;
+mod repo_command;
+mod repo_selection;
+mod seed_process;
+mod worktree_command;
+mod worktree_seed;
 
-#[derive(Clone, Copy, Debug, clap::Parser)]
-#[command(
-	name = "dev-flow",
-	version,
-	about = "worktree lifecycle for personal repos"
-)]
-pub struct Cli;
-
-#[must_use]
-pub fn command() -> Command {
-	<Cli as clap::CommandFactory>::command()
-}
+pub use command::{Cli, command};
+pub use mount::main_entry;
 
 #[cfg(test)]
 mod cli_test;
+#[cfg(test)]
+mod cwd_file_test;
+#[cfg(test)]
+mod picker_test;
+#[cfg(test)]
+mod repo_command_test;
+#[cfg(test)]
+mod repo_selection_test;
+#[cfg(test)]
+mod test_support;
+#[cfg(test)]
+mod worktree_command_test;
+#[cfg(test)]
+mod worktree_seed_test;

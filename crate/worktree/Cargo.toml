@@ -1,0 +1,21 @@
+[package]
+name = "dev-flow-worktree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "worktree"
+
+[dependencies]
+checkout.workspace = true
+clock.workspace = true
+lockfile.workspace = true
+rustix.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
