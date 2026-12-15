@@ -1,7 +1,10 @@
+use std::path::Path;
+
+use serde_json::json;
 use worktree::{AddRequest, DeleteRequest, Existing, FetchMode, SeedMode};
 
 use crate::dispatch::{CliError, Session};
-use crate::hook_input::{self, CreateInput, RemoveInput};
+use crate::hook_input::{self, CreateInput, GuardInput, RemoveInput};
 use crate::repo_selection::{self, RepoArg, Selected};
 use crate::worktree_command;
 use crate::worktree_seed::link_and_seed;
@@ -78,6 +81,52 @@ pub(crate) fn delete(session: &Session<'_>) -> Result<(), CliError> {
 		origin_branch,
 	};
 	worktree::delete(session.git, &request).map_err(|error| worktree_command::delete_error(&error))
+}
+
+pub(crate) fn guard(session: &mut Session<'_>) -> Result<(), CliError> {
+	let input: GuardInput = hook_input::read(session.input, "PreToolUse")?;
+	let Some(command) = input.tool_input.command.as_deref() else {
+		return Ok(());
+	};
+	let Some(route) = blocked_route(command) else {
+		return Ok(());
+	};
+	let reason = guard_reason(route, session, input.cwd.as_deref());
+	let output = json!({
+		"hookSpecificOutput": {
+			"hookEventName": "PreToolUse",
+			"permissionDecision": "deny",
+			"permissionDecisionReason": reason,
+		}
+	});
+	session.printed(&output.to_string())
+}
+
+fn blocked_route(command: &str) -> Option<&'static str> {
+	if command.contains("git worktree add") {
+		return Some("dev-flow worktree add");
+	}
+	if command.contains("git worktree remove") {
+		return Some("dev-flow worktree delete");
+	}
+	None
+}
+
+fn guard_reason(default_route: &str, session: &Session<'_>, cwd: Option<&Path>) -> String {
+	let route = cwd
+		.and_then(|cwd| hook_route_at(session, cwd))
+		.unwrap_or_else(|| default_route.to_owned());
+	format!("use {route}")
+}
+
+fn hook_route_at(session: &Session<'_>, cwd: &Path) -> Option<String> {
+	let list = repo_selection::loaded(session).ok()?;
+	let name = list.repo_name_for_path(cwd).ok()?;
+	let config = list.repo(&name).ok()?;
+	if config.hook {
+		return None;
+	}
+	config.hook_route.clone()
 }
 
 fn allow_hook(selected: &Selected) -> Result<(), CliError> {

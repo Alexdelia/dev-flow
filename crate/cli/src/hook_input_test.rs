@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use app::Exit;
 
-use crate::hook_input::{self, CreateInput, RemoveInput, StandardInput};
+use crate::hook_input::{self, CreateInput, GuardInput, RemoveInput, StandardInput};
 
 struct Scripted(&'static str);
 
@@ -38,6 +38,30 @@ fn remove_input_reads_worktree_path() {
 		input.worktree_path,
 		PathBuf::from("/home/alex/p/nixconf/feature-auth")
 	);
+}
+
+#[test]
+fn guard_input_reads_the_pretooluse_shape() {
+	let input: GuardInput = hook_input::read(
+		&Scripted(
+			r#"{"session_id":"s","cwd":"/home/alex/p/nixconf/main","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git worktree add x"},"extra":1}"#,
+		),
+		"PreToolUse",
+	)
+	.expect("guard input");
+	assert_eq!(input.cwd, Some(PathBuf::from("/home/alex/p/nixconf/main")));
+	assert_eq!(
+		input.tool_input.command.as_deref(),
+		Some("git worktree add x")
+	);
+}
+
+#[test]
+fn guard_input_without_cwd_or_command_parses() {
+	let input: GuardInput =
+		hook_input::read(&Scripted(r#"{"tool_input":{}}"#), "PreToolUse").expect("guard input");
+	assert_eq!(input.cwd, None);
+	assert_eq!(input.tool_input.command, None);
 }
 
 #[test]

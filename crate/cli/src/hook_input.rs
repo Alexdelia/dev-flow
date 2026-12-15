@@ -32,6 +32,19 @@ pub(crate) struct RemoveInput {
 	pub(crate) worktree_path: PathBuf,
 }
 
+#[derive(Debug, Deserialize)]
+pub(crate) struct GuardInput {
+	#[serde(default)]
+	pub(crate) cwd: Option<PathBuf>,
+	pub(crate) tool_input: ToolInput,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ToolInput {
+	#[serde(default)]
+	pub(crate) command: Option<String>,
+}
+
 pub(crate) fn read<T: DeserializeOwned>(
 	input: &dyn StandardInput,
 	event: &str,

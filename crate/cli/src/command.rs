@@ -43,6 +43,8 @@ pub(crate) enum WorktreeCommand {
 		hide = true
 	)]
 	Seed(SeedArgs),
+	#[command(hide = true)]
+	Guard(GuardArgs),
 }
 
 #[derive(Debug, Args)]
@@ -156,6 +158,9 @@ pub(crate) struct SeedArgs {
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
+
+#[derive(Debug, Args)]
+pub(crate) struct GuardArgs {}
 
 #[must_use]
 pub fn command() -> clap::Command {

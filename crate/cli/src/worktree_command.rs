@@ -25,6 +25,7 @@ pub(crate) fn run(command: &WorktreeCommand, session: &mut Session<'_>) -> Resul
 		WorktreeCommand::Link(args) => link(args, session),
 		WorktreeCommand::Path(args) => show_path(args, session),
 		WorktreeCommand::Seed(args) => copy(args, session),
+		WorktreeCommand::Guard(_) => hook_command::guard(session),
 	}
 }
 

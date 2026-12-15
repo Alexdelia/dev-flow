@@ -388,6 +388,115 @@ fn delete_hook_refuses_a_disabled_repo_with_its_route() {
 	assert_eq!(sandbox.git.command_list(), [] as [Vec<String>; 0]);
 }
 
+fn guard_json(command: &str, cwd: Option<&Path>) -> String {
+	let cwd_field = cwd.map_or_else(String::new, |cwd| format!(r#""cwd":"{}","#, cwd.display()));
+	format!(
+		r#"{{"session_id":"s",{cwd_field}"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{{"command":"{command}"}}}}"#
+	)
+}
+
+fn guard_denied(captured: &Captured, route: &str) {
+	let value: serde_json::Value = serde_json::from_str(&out(captured)).expect("valid json");
+	let output = &value["hookSpecificOutput"];
+	assert_eq!(output["hookEventName"], "PreToolUse");
+	assert_eq!(output["permissionDecision"], "deny");
+	let reason = output["permissionDecisionReason"]
+		.as_str()
+		.expect("reason string");
+	assert_ne!(reason, "");
+	assert!(reason.contains(route), "reason {reason} names {route}");
+}
+
+#[test]
+fn guard_denies_git_worktree_add_and_remove() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	for (command, route) in [
+		("git worktree add feature/x", "dev-flow worktree add"),
+		(
+			"git worktree remove /home/alex/p/dev/x",
+			"dev-flow worktree delete",
+		),
+	] {
+		set_input(&sandbox, &guard_json(command, Some(&cwd)));
+		let mut captured = ui::test_support::captured::captured(None);
+		let exit = ran(&sandbox, &["guard"], &cwd, &mut captured);
+		assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+		guard_denied(&captured, route);
+	}
+	assert_eq!(sandbox.git.command_list(), [] as [Vec<String>; 0]);
+}
+
+#[test]
+fn guard_denies_chained_forms() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	for (command, route) in [
+		(
+			"cd repo && git worktree add feature/x",
+			"dev-flow worktree add",
+		),
+		("echo hi; git worktree remove x", "dev-flow worktree delete"),
+	] {
+		set_input(&sandbox, &guard_json(command, Some(&cwd)));
+		let mut captured = ui::test_support::captured::captured(None);
+		let exit = ran(&sandbox, &["guard"], &cwd, &mut captured);
+		assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+		guard_denied(&captured, route);
+	}
+}
+
+#[test]
+fn guard_allows_git_worktree_list_and_unrelated_commands() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	for command in ["git worktree list", "cargo test", "git status"] {
+		set_input(&sandbox, &guard_json(command, Some(&cwd)));
+		let mut captured = ui::test_support::captured::captured(None);
+		let exit = ran(&sandbox, &["guard"], &cwd, &mut captured);
+		assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+		assert_eq!(out(&captured), "");
+		assert_eq!(err(&captured), "");
+	}
+	assert_eq!(sandbox.git.command_list(), [] as [Vec<String>; 0]);
+}
+
+#[test]
+fn guard_denies_with_the_disabled_repo_route() {
+	let sandbox = Sandbox::new();
+	sandbox.list(
+		"dev",
+		r#"{"layout":"bare","hook":false,"hook_route":"other-tool worktree add"}"#,
+	);
+	let fixture = sandbox.bare("dev", &["main"]);
+	let cwd = fixture.worktree("main");
+	set_input(
+		&sandbox,
+		&guard_json("git worktree add feature/x", Some(&cwd)),
+	);
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["guard"], &cwd, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	guard_denied(&captured, "other-tool worktree add");
+	assert_eq!(sandbox.git.command_list(), [] as [Vec<String>; 0]);
+}
+
+#[test]
+fn guard_denies_with_the_default_route_without_a_cwd() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	let cwd = fixture.worktree("main");
+	set_input(&sandbox, &guard_json("git worktree add feature/x", None));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["guard"], &cwd, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	guard_denied(&captured, "dev-flow worktree add");
+}
+
 #[test]
 fn hook_flag_conflicts_with_explicit_arguments() {
 	let error = Cli::try_parse_from([
