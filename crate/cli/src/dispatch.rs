@@ -14,6 +14,7 @@ use worktree::SeedSpawner;
 
 use crate::command::{Cli, Command};
 use crate::direnv::Direnv;
+use crate::hook_input::{PROCESS, StandardInput};
 use crate::seed_process::ProcessSeedSpawner;
 use crate::{mount, repo_command, worktree_command};
 
@@ -24,6 +25,7 @@ pub(crate) struct Session<'a> {
 	pub(crate) config_path: Option<PathBuf>,
 	pub(crate) cwd: Option<PathBuf>,
 	pub(crate) data_home: Option<PathBuf>,
+	pub(crate) input: &'a dyn StandardInput,
 	pub(crate) git: &'a dyn Git,
 	pub(crate) direnv: &'a dyn Direnv,
 	pub(crate) mode: Mode,
@@ -134,6 +136,7 @@ pub(crate) fn dispatch(
 			.or_else(repo_list::default_path),
 		cwd: context.env.cwd.as_ref().ok().cloned(),
 		data_home: data_home(context.env.home.as_deref()),
+		input: &PROCESS,
 		git: &git,
 		direnv: &git,
 		mode,

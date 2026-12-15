@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use checkout::{Checkout, step};
 use worktree::{
 	AddRequest, DeleteError, DeleteRequest, Existing, FetchMode, JumpError, JumpRequest, PathError,
-	RECENT_SECOND,
+	RECENT_SECOND, SeedMode,
 };
 
 use crate::command::{
@@ -12,6 +12,7 @@ use crate::command::{
 };
 use crate::cwd_file;
 use crate::dispatch::{CliError, Session};
+use crate::hook_command;
 use crate::picker::{self, Picker, TerminalPicker};
 use crate::repo_selection;
 use crate::worktree_seed::{copied, link_and_seed, linked};
@@ -28,6 +29,9 @@ pub(crate) fn run(command: &WorktreeCommand, session: &mut Session<'_>) -> Resul
 }
 
 fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
+	if args.hook {
+		return hook_command::add(session);
+	}
 	let selected = repo_selection::selected(session, &args.repo)?;
 	let (branch, fetch) = branch_and_fetch(args, session, &selected.checkout)?;
 	let Some(branch) = branch else {
@@ -50,13 +54,19 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	};
 	worktree::add(session.git, &request).map_err(|error| CliError::failure(error.reason()))?;
 	let source_branch = start.unwrap_or(&default_branch);
-	link_and_seed(session, &selected, &directory, source_branch)?;
+	link_and_seed(
+		session,
+		&selected,
+		&directory,
+		source_branch,
+		SeedMode::Background,
+	)?;
 	allow_direnv(session, &directory)?;
 	record_cwd(args.cwd_file.as_deref(), Some(&directory))?;
 	session.printed(&directory.display().to_string())
 }
 
-fn allow_direnv(session: &Session<'_>, directory: &Path) -> Result<(), CliError> {
+pub(crate) fn allow_direnv(session: &Session<'_>, directory: &Path) -> Result<(), CliError> {
 	if !directory.join("flake.nix").is_file() {
 		return Ok(());
 	}
@@ -90,6 +100,9 @@ fn branch_and_fetch(
 }
 
 fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> {
+	if args.hook {
+		return hook_command::delete(session);
+	}
 	let selected = repo_selection::selected(session, &args.repo)?;
 	let default_branch = selected.config.default_branch.clone();
 	let branch = if let Some(branch) = &args.branch {
@@ -131,12 +144,7 @@ fn delete(args: &DeleteArgs, session: &mut Session<'_>) -> Result<(), CliError> 
 		force: args.force,
 		origin_branch,
 	};
-	worktree::delete(session.git, &request).map_err(|error| match &error {
-		DeleteError::Git(_) | DeleteError::IncompleteCheck => CliError::failure(error.reason()),
-		DeleteError::DefaultBranch(_) | DeleteError::Dirty(_) | DeleteError::Unpushed { .. } => {
-			CliError::usage(error.reason())
-		}
-	})?;
+	worktree::delete(session.git, &request).map_err(|error| delete_error(&error))?;
 	let moved_to = inside.then_some(selected.directory.as_path());
 	record_cwd(args.cwd_file.as_deref(), moved_to)
 }
@@ -226,7 +234,11 @@ fn choose(session: &mut Session<'_>, candidate: &[String]) -> Result<Option<Stri
 	TerminalPicker.pick(session.stdio, session.mode, candidate)
 }
 
-fn existing(checkout: &Checkout, branch: &str, directory: &Path) -> Result<Existing, CliError> {
+pub(crate) fn existing(
+	checkout: &Checkout,
+	branch: &str,
+	directory: &Path,
+) -> Result<Existing, CliError> {
 	if checkout
 		.worktree_for(branch)
 		.map_err(|error| read_error("cannot read the worktrees", &error))?
@@ -246,8 +258,17 @@ fn record_cwd(cwd_file: Option<&Path>, directory: Option<&Path>) -> Result<(), C
 		.map_err(|error| CliError::cant_create(format!("cannot write the cwd file: {error}")))
 }
 
-fn read_error(context: &str, error: &io::Error) -> CliError {
+pub(crate) fn read_error(context: &str, error: &io::Error) -> CliError {
 	CliError::io(format!("{context}: {error}"))
+}
+
+pub(crate) fn delete_error(error: &DeleteError) -> CliError {
+	match error {
+		DeleteError::Git(_) | DeleteError::IncompleteCheck => CliError::failure(error.reason()),
+		DeleteError::DefaultBranch(_) | DeleteError::Dirty(_) | DeleteError::Unpushed { .. } => {
+			CliError::usage(error.reason())
+		}
+	}
 }
 
 fn path_error(error: &PathError) -> CliError {

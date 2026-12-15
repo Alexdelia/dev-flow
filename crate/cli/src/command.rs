@@ -72,6 +72,13 @@ pub(crate) struct AddArgs {
 		help = "file receiving the worktree directory"
 	)]
 	pub(crate) cwd_file: Option<PathBuf>,
+	#[arg(
+		long,
+		hide = true,
+		conflicts_with_all = ["branch", "new", "start", "cwd_file", "repo"],
+		help = "read the WorktreeCreate input from stdin"
+	)]
+	pub(crate) hook: bool,
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
@@ -95,6 +102,13 @@ pub(crate) struct DeleteArgs {
 		help = "file receiving the worktree directory"
 	)]
 	pub(crate) cwd_file: Option<PathBuf>,
+	#[arg(
+		long,
+		hide = true,
+		conflicts_with_all = ["branch", "force", "cwd_file", "repo"],
+		help = "read the WorktreeRemove input from stdin"
+	)]
+	pub(crate) hook: bool,
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
