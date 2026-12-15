@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use crate::link::link_into;
@@ -227,7 +227,6 @@ fn an_unwritable_record_is_reported_and_the_links_are_still_placed() {
 	let worktree = fake.worktree();
 	let record = FakeWorktree::record(&worktree);
 	let _ = fake.declare(CLAUDE);
-	use std::os::unix::fs::PermissionsExt as _;
 	let metadata = record.parent().expect("metadata").to_path_buf();
 	fs::set_permissions(&metadata, fs::Permissions::from_mode(0o500)).expect("read only");
 	let report = link_into(&fake.link_dir(), &worktree);

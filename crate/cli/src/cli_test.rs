@@ -34,6 +34,17 @@ fn version_prints_display_version() {
 }
 
 #[test]
+fn worktree_help_hides_seed() {
+	let help = crate::command()
+		.find_subcommand("worktree")
+		.expect("worktree command")
+		.clone()
+		.render_help()
+		.to_string();
+	assert!(!help.contains("seed"));
+}
+
+#[test]
 fn help_snapshot() {
 	let help = crate::command().render_help().to_string();
 	let mut settings = insta::Settings::clone_current();

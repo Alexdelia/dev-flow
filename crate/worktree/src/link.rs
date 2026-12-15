@@ -39,7 +39,7 @@ pub struct LinkReport {
 }
 
 impl LinkReport {
-	fn empty() -> Self {
+	const fn empty() -> Self {
 		Self {
 			item: Vec::new(),
 			record_error: None,
@@ -65,6 +65,7 @@ impl LinkReport {
 	}
 }
 
+#[must_use]
 pub fn link_into(link_dir: &Path, worktree: &Path) -> LinkReport {
 	if !worktree.is_dir() {
 		return LinkReport::empty();

@@ -422,7 +422,12 @@ fn seed_drops_a_cargo_target_whose_copy_fails() {
 	assert!(report.any_failed());
 	assert_eq!(report.failed, [PathBuf::from("target")]);
 	assert!(!destination.join("target").exists());
-	assert!(!recording.message().is_empty());
+	assert!(
+		recording
+			.message()
+			.iter()
+			.any(|message| message.starts_with("warn:"))
+	);
 }
 
 #[test]

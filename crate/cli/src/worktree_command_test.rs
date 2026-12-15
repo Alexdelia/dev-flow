@@ -235,6 +235,55 @@ fn add_creates_the_worktree_and_prints_it() {
 		],
 	];
 	assert_eq!(sandbox.git.command_list(), expected);
+	assert_eq!(*sandbox.direnv.call.borrow(), [] as [PathBuf; 0]);
+}
+
+#[test]
+fn add_runs_direnv_allow_when_the_worktree_has_a_flake() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.git.create_worktree.borrow_mut() = true;
+	*sandbox.git.flake_nix.borrow_mut() = true;
+	sandbox.git.output.borrow_mut().extend([
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed(""),
+	]);
+	let directory = fixture.worktree("feature/new");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(*sandbox.direnv.call.borrow(), [directory]);
+}
+
+#[test]
+fn add_fails_when_direnv_allow_fails() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.git.create_worktree.borrow_mut() = true;
+	*sandbox.git.flake_nix.borrow_mut() = true;
+	*sandbox.direnv.fail.borrow_mut() = true;
+	sandbox.git.output.borrow_mut().extend([
+		crate::test_support::FakeGit::passed(""),
+		crate::test_support::FakeGit::passed(""),
+	]);
+	let directory = fixture.worktree("feature/new");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Unavailable);
+	assert!(err(&captured).contains("direnv allow"));
+	assert_eq!(*sandbox.direnv.call.borrow(), [directory]);
 }
 
 #[test]
@@ -413,6 +462,27 @@ fn link_places_the_declared_files() {
 	let mut captured = ui::test_support::captured::captured(None);
 	let exit = ran(&sandbox, &["link"], &directory, &mut captured);
 	assert_eq!(exit, Exit::Ok);
+	assert_eq!(out(&captured), "CLAUDE.md linked\n");
+	assert_eq!(
+		fs::read_link(directory.join("CLAUDE.md")).expect("link"),
+		link_dir.join("CLAUDE.md")
+	);
+}
+
+#[test]
+fn link_reports_an_unreadable_record_and_still_places_the_links() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let link_dir = sandbox.link_dir("dev");
+	fs::create_dir_all(&link_dir).expect("link dir");
+	fs::write(link_dir.join("CLAUDE.md"), "rules").expect("declared file");
+	let directory = fixture.worktree("main");
+	let record = worktree::record_path(&directory).expect("record path");
+	fs::create_dir(&record).expect("dir in place of record");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["link"], &directory, &mut captured);
+	assert_eq!(exit, Exit::Unavailable);
+	assert!(err(&captured).contains("cannot read the link record"));
 	assert_eq!(out(&captured), "CLAUDE.md linked\n");
 	assert_eq!(
 		fs::read_link(directory.join("CLAUDE.md")).expect("link"),
