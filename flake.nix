@@ -54,6 +54,7 @@
         inherit src;
         strictDeps = true;
         pname = "dev-flow";
+        nativeBuildInputs = [ pkgs.git ];
       };
       devShell = import ./dx/nix/shell.nix {
         inherit pkgs hook;
