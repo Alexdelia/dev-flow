@@ -20,6 +20,7 @@ fn list(root: RootConfig) -> RepoList {
 				seed: Vec::new(),
 				prune: Vec::new(),
 				hook: true,
+				hook_route: None,
 			},
 		)]),
 	}

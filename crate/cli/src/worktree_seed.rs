@@ -21,6 +21,7 @@ pub(crate) fn link_and_seed(
 	selected: &Selected,
 	directory: &Path,
 	source_branch: &str,
+	mode: SeedMode,
 ) -> Result<(), CliError> {
 	let link_dir = repo_selection::link_directory(session, &selected.name)?;
 	let _failed = linked(session, link_dir.as_deref(), directory, false)?;
@@ -37,16 +38,21 @@ pub(crate) fn link_and_seed(
 			"no worktree of {source_branch} to seed from, nothing to seed"
 		));
 	};
+	let entry = if mode == SeedMode::Foreground {
+		ignored_entries(session.git, &source, &selected.config.seed)?
+	} else {
+		Vec::new()
+	};
 	let warning = Warning::default();
 	let request = SeedRequest {
 		source: &source,
 		destination: directory,
 		link_dir: link_dir.as_deref(),
-		entry: Vec::new(),
+		entry,
 		prune: &selected.config.prune,
 		observer: &warning,
 	};
-	let _report = worktree::seed_in_mode(&request, SeedMode::Background, session.seed_spawner);
+	let _report = worktree::seed_in_mode(&request, mode, session.seed_spawner);
 	for message in warning.into_message() {
 		session.warned(&message)?;
 	}

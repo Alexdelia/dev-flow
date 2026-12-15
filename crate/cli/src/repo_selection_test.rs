@@ -2,7 +2,7 @@ use std::fs;
 
 use app::Exit;
 
-use crate::repo_selection::{RepoArg, selected, selected_checkout};
+use crate::repo_selection::{RepoArg, selected, selected_at, selected_checkout};
 use crate::test_support::Sandbox;
 
 fn repo_arg(name: Option<&str>) -> RepoArg {
@@ -22,6 +22,18 @@ fn the_cwd_selects_its_repo() {
 	assert_eq!(found.name, "dev");
 	assert_eq!(found.directory, fixture.root);
 	assert_eq!(found.config.default_branch, "main");
+}
+
+#[test]
+fn selected_at_uses_the_given_cwd() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", r#"{"layout":"bare"}"#);
+	let fixture = sandbox.bare("dev", &["main"]);
+	let mut captured = ui::test_support::captured::captured(None);
+	let session = sandbox.session(&mut captured.stdio, None);
+	let found =
+		selected_at(&session, &repo_arg(None), Some(&fixture.worktree("main"))).expect("selected");
+	assert_eq!(found.name, "dev");
 }
 
 #[test]

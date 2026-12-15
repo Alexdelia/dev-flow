@@ -93,8 +93,15 @@ pub(crate) struct Sandbox {
 	pub(crate) direnv: RecordingDirenv,
 	pub(crate) dir: TempDir,
 	pub(crate) git: FakeGit,
+	pub(crate) input: RefCell<String>,
 	pub(crate) root: PathBuf,
 	pub(crate) seed_spawner: RecordingSpawner,
+}
+
+impl crate::hook_input::StandardInput for Sandbox {
+	fn read(&self) -> io::Result<String> {
+		Ok(self.input.borrow().clone())
+	}
 }
 
 impl Sandbox {
@@ -110,6 +117,7 @@ impl Sandbox {
 			direnv: RecordingDirenv::default(),
 			dir,
 			git: FakeGit::default(),
+			input: RefCell::new(String::new()),
 			root,
 			seed_spawner: RecordingSpawner::default(),
 		}
@@ -146,6 +154,7 @@ impl Sandbox {
 			config_path: Some(self.config_path.clone()),
 			cwd: cwd.map(Path::to_path_buf),
 			data_home: Some(self.data_home.clone()),
+			input: self,
 			git,
 			direnv: &self.direnv,
 			mode: mode(

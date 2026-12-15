@@ -31,6 +31,8 @@ pub struct RepoConfig {
 	pub prune: Vec<String>,
 	#[serde(default = "hook_enabled")]
 	pub hook: bool,
+	#[serde(default)]
+	pub hook_route: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

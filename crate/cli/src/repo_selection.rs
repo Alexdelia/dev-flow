@@ -28,8 +28,16 @@ pub(crate) struct Selected {
 }
 
 pub(crate) fn selected(session: &Session<'_>, arg: &RepoArg) -> Result<Selected, CliError> {
+	selected_at(session, arg, session.cwd.as_deref())
+}
+
+pub(crate) fn selected_at(
+	session: &Session<'_>,
+	arg: &RepoArg,
+	cwd: Option<&Path>,
+) -> Result<Selected, CliError> {
 	let list = loaded(session)?;
-	let name = name_of(&list, session, arg)?;
+	let name = name_of(&list, arg, cwd)?;
 	selected_named(&list, &name)
 }
 
@@ -106,6 +114,7 @@ fn default_config() -> RepoConfig {
 		seed: Vec::new(),
 		prune: Vec::new(),
 		hook: true,
+		hook_route: None,
 	}
 }
 
@@ -130,11 +139,11 @@ pub(crate) fn link_directory(
 	})
 }
 
-fn name_of(list: &RepoList, session: &Session<'_>, arg: &RepoArg) -> Result<String, CliError> {
+fn name_of(list: &RepoList, arg: &RepoArg, cwd: Option<&Path>) -> Result<String, CliError> {
 	if let Some(name) = &arg.repo {
 		return Ok(name.clone());
 	}
-	let cwd = session.cwd.as_deref().ok_or_else(|| {
+	let cwd = cwd.ok_or_else(|| {
 		CliError::usage(format!("cannot read the current directory, {REPO_HINT}"))
 	})?;
 	list.repo_name_for_path(cwd)

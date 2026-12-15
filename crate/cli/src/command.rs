@@ -43,6 +43,8 @@ pub(crate) enum WorktreeCommand {
 		hide = true
 	)]
 	Seed(SeedArgs),
+	#[command(hide = true)]
+	Guard(GuardArgs),
 }
 
 #[derive(Debug, Args)]
@@ -72,6 +74,13 @@ pub(crate) struct AddArgs {
 		help = "file receiving the worktree directory"
 	)]
 	pub(crate) cwd_file: Option<PathBuf>,
+	#[arg(
+		long,
+		hide = true,
+		conflicts_with_all = ["branch", "new", "start", "cwd_file", "repo"],
+		help = "read the WorktreeCreate input from stdin"
+	)]
+	pub(crate) hook: bool,
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
@@ -95,6 +104,13 @@ pub(crate) struct DeleteArgs {
 		help = "file receiving the worktree directory"
 	)]
 	pub(crate) cwd_file: Option<PathBuf>,
+	#[arg(
+		long,
+		hide = true,
+		conflicts_with_all = ["branch", "force", "cwd_file", "repo"],
+		help = "read the WorktreeRemove input from stdin"
+	)]
+	pub(crate) hook: bool,
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
@@ -142,6 +158,9 @@ pub(crate) struct SeedArgs {
 	#[command(flatten)]
 	pub(crate) repo: RepoArg,
 }
+
+#[derive(Debug, Args)]
+pub(crate) struct GuardArgs {}
 
 #[must_use]
 pub fn command() -> clap::Command {

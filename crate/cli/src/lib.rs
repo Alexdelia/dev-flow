@@ -2,6 +2,8 @@ mod command;
 mod cwd_file;
 mod direnv;
 mod dispatch;
+mod hook_command;
+mod hook_input;
 mod mount;
 mod picker;
 mod repo_command;
@@ -17,6 +19,10 @@ pub use mount::main_entry;
 mod cli_test;
 #[cfg(test)]
 mod cwd_file_test;
+#[cfg(test)]
+mod hook_command_test;
+#[cfg(test)]
+mod hook_input_test;
 #[cfg(test)]
 mod picker_test;
 #[cfg(test)]

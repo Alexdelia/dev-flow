@@ -57,6 +57,24 @@ fn link_and_seed_parse() {
 }
 
 #[test]
+fn hook_route_parses_and_defaults_to_none() {
+	let text = r#"{
+		"version": 1,
+		"root": [],
+		"repo": {
+			"blocked": { "layout": "bare", "hook": false, "hook_route": "other-tool worktree add" },
+			"plain": { "layout": "bare" }
+		}
+	}"#;
+	let list = RepoList::parse(text).expect("routed list");
+	assert_eq!(
+		list.repo("blocked").expect("blocked").hook_route.as_deref(),
+		Some("other-tool worktree add")
+	);
+	assert_eq!(list.repo("plain").expect("plain").hook_route, None);
+}
+
+#[test]
 fn prune_parses() {
 	let text = r#"{
 		"version": 1,
