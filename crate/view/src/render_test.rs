@@ -1,14 +1,17 @@
 use std::path::PathBuf;
 
 use session::{SessionRecord, SessionStatus};
+use ui::{Ansi, GlyphMode, Plain, Serializer, StyledLine};
 
 use crate::board::{Board, SessionEntry};
 use crate::render::render;
 use crate::row::Row;
+use crate::theme::THEME;
+
+const NOW_SECOND: i64 = 1_797_395_700;
 
 #[derive(Default)]
 struct RowSpec<'a> {
-	goal_name: Option<&'a str>,
 	task: Option<&'a str>,
 	wait: Option<&'a str>,
 	updated: Option<&'a str>,
@@ -16,16 +19,17 @@ struct RowSpec<'a> {
 	next: Option<&'a str>,
 	usage: Option<&'a str>,
 	sessions: Vec<SessionEntry>,
+	no_plan_data: bool,
 }
 
-fn row(folder: &str, goal: &str, status: &str, spec: RowSpec<'_>) -> Row {
+fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec<'_>) -> Row {
 	Row {
-		repo: String::from("alpha"),
+		repo: repo.to_owned(),
 		folder: folder.to_owned(),
 		branch: folder.to_owned(),
 		goal: goal.to_owned(),
-		goal_name: spec.goal_name.map(str::to_owned),
-		status: Some(status.to_owned()),
+		goal_name: None,
+		status: status.map(str::to_owned),
 		task: spec.task.map(str::to_owned),
 		wait: spec.wait.map(str::to_owned),
 		updated: spec.updated.map(str::to_owned),
@@ -35,7 +39,7 @@ fn row(folder: &str, goal: &str, status: &str, spec: RowSpec<'_>) -> Row {
 		stalled: spec.sessions.is_empty(),
 		sessions: spec.sessions,
 		directory: None,
-		state_folder: None,
+		state_folder: (!spec.no_plan_data).then(|| PathBuf::from(format!("/state/{folder}"))),
 		state_root: None,
 		layout: None,
 	}
@@ -53,137 +57,251 @@ fn session(id: &str, status: SessionStatus, cwd: &str) -> SessionEntry {
 	}
 }
 
-#[test]
-fn empty_board_renders_empty_text() {
-	let board = Board {
-		row_list: Vec::new(),
-		waiting_list: Vec::new(),
+fn board(row_list: Vec<Row>, waiting_list: Vec<SessionEntry>, proposal_count: usize) -> Board {
+	Board {
+		row_list,
+		waiting_list,
 		action_list: Vec::new(),
-		proposal_count: 0,
-	};
-	assert_eq!(render(&board), "");
+		proposal_count,
+	}
 }
 
-#[test]
-fn renders_grouped_table_sessions_stalled_proposals_and_waiting_footer() {
-	let board = Board {
-		row_list: vec![
+fn plain(line: &StyledLine) -> String {
+	Plain::new(&THEME).line(line)
+}
+
+fn colored(line: &StyledLine) -> String {
+	Ansi::new(&THEME, GlyphMode::Ascii, true).line(line)
+}
+
+fn plain_text(line_list: &[StyledLine]) -> String {
+	line_list.iter().map(plain).collect::<Vec<_>>().join("\n")
+}
+
+fn sample_board() -> Board {
+	board(
+		vec![
 			row(
+				"alpha",
 				"user-new",
 				"3",
-				"build",
+				Some("build"),
 				RowSpec {
-					goal_name: Some("toolkit on cli-core"),
 					task: Some("3/5"),
 					wait: Some("user"),
-					updated: Some("2026-12-10"),
-					question_count: 1,
+					updated: Some("2026-12-16"),
 					next: Some("user commits Task 3: on go"),
 					usage: Some("usage 290 tok  3.0 min  0.75 usd"),
 					sessions: vec![session("abcdefgh123", SessionStatus::Working, "/work/a")],
-				},
-			),
-			row(
-				"agent-new",
-				"3",
-				"review",
-				RowSpec {
-					goal_name: Some("toolkit on cli-core"),
-					task: Some("4/5"),
-					wait: Some("agent"),
-					updated: Some("2026-12-11"),
-					next: Some("review Task 4"),
 					..RowSpec::default()
 				},
 			),
 			row(
+				"alpha",
+				"agent-new",
+				"3",
+				Some("review"),
+				RowSpec {
+					task: Some("4/5"),
+					wait: Some("agent"),
+					updated: Some("2026-12-16"),
+					next: Some("review Task 4"),
+					sessions: vec![session("1234567890", SessionStatus::Working, "/work/b")],
+					..RowSpec::default()
+				},
+			),
+			row(
+				"alpha",
 				"loose",
 				"none",
-				"plan",
+				Some("plan"),
 				RowSpec {
 					wait: Some("none"),
-					updated: Some("2026-12-07"),
+					updated: Some("2026-12-15"),
 					next: Some("write plan"),
-					sessions: vec![session("1234567890", SessionStatus::Waiting, "/work/b")],
+					sessions: vec![session(
+						"fedcba987654321",
+						SessionStatus::Waiting,
+						"/work/c",
+					)],
+					..RowSpec::default()
+				},
+			),
+			row(
+				"beta",
+				"paused",
+				"none",
+				Some("blocked"),
+				RowSpec {
+					task: Some("6/23"),
+					wait: Some("none"),
+					updated: Some("2026-12-11"),
+					next: Some("paused until cli-core is done"),
+					..RowSpec::default()
+				},
+			),
+			row(
+				"gamma",
+				"orphan",
+				"none",
+				None,
+				RowSpec {
+					no_plan_data: true,
 					..RowSpec::default()
 				},
 			),
 		],
-		waiting_list: vec![session(
-			"fedcba987654",
+		vec![session(
+			"abcdef987654",
 			SessionStatus::Waiting,
 			"/work/unassociated",
 		)],
-		action_list: Vec::new(),
-		proposal_count: 2,
-	};
-	let expected = concat!(
-		"3 toolkit on cli-core\n",
-		"  alpha/user-new   build   3/5  wait user   2026-12-10  q1  user commits Task 3: on go\n",
-		"    usage 290 tok  3.0 min  0.75 usd\n",
-		"    session abcdefgh working\n",
-		"  alpha/agent-new  review  4/5  wait agent  2026-12-11  q0  review Task 4\n",
-		"    stalled\n",
-		"none\n",
-		"  alpha/loose      plan    ?    wait none   2026-12-07  q0  write plan\n",
-		"    session 12345678 waiting\n",
-		"\n",
-		"proposal: 2 open\n",
-		"waiting fedcba987654 /work/unassociated\n",
-	);
-	assert_eq!(render(&board), expected);
+		45,
+	)
 }
 
 #[test]
-fn splits_groups_with_the_same_goal_number_and_different_names() {
-	let board = Board {
-		row_list: vec![
+fn empty_board_renders_no_lines() {
+	assert_eq!(render(&board(Vec::new(), Vec::new(), 0), NOW_SECOND), []);
+}
+
+#[test]
+fn renders_sections_aligned_rows_details_and_footer() {
+	let text = plain_text(&render(&sample_board(), NOW_SECOND));
+	let expected = concat!(
+		"needs you 2\n",
+		"alpha/user-new   build    3/5   4h 35m ago  g3  user commits Task 3: on go\n",
+		"    usage 290 tok  3.0 min  0.75 usd\n",
+		"    session abcdefgh working\n",
+		"alpha/loose      plan     -     1d 04h ago  -   write plan\n",
+		"    session fedcba98 waiting\n",
+		"\n",
+		"in motion 1\n",
+		"alpha/agent-new  review   4/5   4h 35m ago  g3  review Task 4\n",
+		"    session 12345678 working\n",
+		"\n",
+		"stalled 1\n",
+		"beta/paused      blocked  6/23  5d 04h ago  -   paused until cli-core is done\n",
+		"\n",
+		"no plan data 1\n",
+		"gamma/orphan     -        -     -           -   -\n",
+		"\n",
+		"waiting abcdef987654 /work/unassociated\n",
+		"\n",
+		"45 proposals open",
+	);
+	assert_eq!(text, expected);
+}
+
+#[test]
+fn question_column_appears_only_when_a_row_has_questions() {
+	let board = board(
+		vec![
 			row(
-				"first",
-				"9",
-				"build",
+				"alpha",
+				"asked",
+				"1",
+				Some("build"),
 				RowSpec {
-					goal_name: Some("first name"),
-					task: Some("1/2"),
-					wait: Some("none"),
-					updated: Some("2026-12-02"),
-					next: Some("one"),
+					updated: Some("2026-12-16"),
+					question_count: 2,
+					next: Some("answer"),
 					..RowSpec::default()
 				},
 			),
 			row(
-				"second",
-				"9",
-				"build",
+				"alpha",
+				"quiet",
+				"1",
+				Some("build"),
 				RowSpec {
-					goal_name: Some("second name"),
-					task: Some("1/2"),
-					wait: Some("none"),
-					updated: Some("2026-12-01"),
-					next: Some("two"),
-					..RowSpec::default()
-				},
-			),
-			row(
-				"unknown",
-				"9",
-				"build",
-				RowSpec {
-					task: Some("1/2"),
-					wait: Some("none"),
-					updated: Some("2026-12-01"),
-					next: Some("three"),
+					updated: Some("2026-12-16"),
+					next: Some("work"),
 					..RowSpec::default()
 				},
 			),
 		],
-		waiting_list: Vec::new(),
-		action_list: Vec::new(),
-		proposal_count: 0,
-	};
-	let text = render(&board);
-	assert!(text.contains("9 first name\n"));
-	assert!(text.contains("9 second name\n"));
-	assert!(text.contains("9 (unknown goal)\n"));
-	assert_eq!(text.matches("\n    stalled\n").count(), 3);
+		Vec::new(),
+		0,
+	);
+	let text = plain_text(&render(&board, NOW_SECOND));
+	assert!(
+		text.contains("alpha/asked  build  -  4h 35m ago  q2  g1  answer\n"),
+		"{text}"
+	);
+	assert!(
+		text.contains("alpha/quiet  build  -  4h 35m ago      g1  work"),
+		"{text}"
+	);
+	assert!(!text.contains("q0"));
+}
+
+#[test]
+fn non_empty_board_prints_all_four_sections_with_none_lines() {
+	let board = board(
+		vec![row(
+			"alpha",
+			"waiting",
+			"1",
+			Some("spec"),
+			RowSpec {
+				updated: Some("2026-12-16"),
+				next: Some("next"),
+				..RowSpec::default()
+			},
+		)],
+		Vec::new(),
+		0,
+	);
+	let text = plain_text(&render(&board, NOW_SECOND));
+	let expected = concat!(
+		"needs you 0\n",
+		"none\n",
+		"\n",
+		"in motion 0\n",
+		"none\n",
+		"\n",
+		"stalled 1\n",
+		"alpha/waiting  spec  -  4h 35m ago  g1  next\n",
+		"\n",
+		"no plan data 0\n",
+		"none",
+	);
+	assert_eq!(text, expected);
+}
+
+#[test]
+fn rows_without_sections_still_show_waiting_then_proposals() {
+	let board = board(
+		Vec::new(),
+		vec![session(
+			"waiting-session",
+			SessionStatus::Waiting,
+			"/work/lone",
+		)],
+		45,
+	);
+	let text = plain_text(&render(&board, NOW_SECOND));
+	assert_eq!(
+		text,
+		"waiting waiting-session /work/lone\n\n45 proposals open"
+	);
+}
+
+#[test]
+fn colored_output_uses_fixed_theme_styles() {
+	let line_list = render(&sample_board(), NOW_SECOND);
+	let text: String = line_list.iter().map(colored).collect::<Vec<_>>().join("\n");
+	assert!(
+		text.contains("\u{1b}[33mneeds you \u{1b}[0m\u{1b}[33m\u{1b}[1m2\u{1b}[0m"),
+		"{text:?}"
+	);
+	assert!(text.contains("\u{1b}[38;2;130;170;255mbuild\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[38;2;255;180;84mplan\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[38;2;255;143;171mreview\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[38;2;255;107;107m\u{1b}[1mblocked\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[2m-\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[32mg3\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[32m\u{1b}[1m3\u{1b}[0m\u{1b}[2m/\u{1b}[0m\u{1b}[1m5\u{1b}[0m"));
+	assert!(text.contains("\u{1b}[33m\u{1b}[1m45\u{1b}[0m \u{1b}[33mproposals open\u{1b}[0m"));
 }

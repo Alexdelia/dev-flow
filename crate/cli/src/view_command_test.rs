@@ -136,7 +136,7 @@ fn list_prints_the_board_with_associated_session() {
 	let (exit, captured) = ran(&sandbox, &[], None, Some(&fixture.worktree("feature/x")));
 	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
 	let text = out(&captured);
-	assert!(text.contains("3 (unknown goal)\n"));
+	assert!(text.starts_with("needs you 1\n"), "{text}");
 	assert!(text.contains("dev/feature-x"));
 	assert!(text.contains("    session 12345678 waiting\n"));
 	assert!(!text.contains("    stalled\n"));
