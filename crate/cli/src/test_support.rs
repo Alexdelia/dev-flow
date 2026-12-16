@@ -14,6 +14,9 @@ use ui::{OutputOption, Stdio, mode};
 use crate::direnv::Direnv;
 use crate::dispatch::Session;
 
+mod fake_desktop;
+pub(crate) use fake_desktop::FakeDesktop;
+
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 pub(crate) const NOW_SECOND: i64 = 3_000_000;
 
@@ -88,10 +91,13 @@ impl Direnv for RecordingDirenv {
 }
 
 pub(crate) struct Sandbox {
+	pub(crate) desktop: FakeDesktop,
 	pub(crate) config_path: PathBuf,
 	pub(crate) data_home: PathBuf,
 	pub(crate) direnv: RecordingDirenv,
 	pub(crate) dir: TempDir,
+	pub(crate) home: PathBuf,
+	pub(crate) runtime_dir: PathBuf,
 	pub(crate) git: FakeGit,
 	pub(crate) input: RefCell<String>,
 	pub(crate) root: PathBuf,
@@ -109,14 +115,20 @@ impl Sandbox {
 		let dir = TempDir::new().expect("temp dir");
 		let data_home = dir.path().join("data");
 		let root = dir.path().join("p");
+		let home = dir.path().join("home");
+		let runtime_dir = dir.path().join("run");
 		fs::create_dir_all(&data_home).expect("data home");
 		fs::create_dir_all(&root).expect("root");
+		fs::create_dir_all(&home).expect("home");
 		Self {
 			config_path: dir.path().join("config/dev-flow/repo-list.json"),
 			data_home,
+			desktop: FakeDesktop::default(),
 			direnv: RecordingDirenv::default(),
 			dir,
 			git: FakeGit::default(),
+			home,
+			runtime_dir,
 			input: RefCell::new(String::new()),
 			root,
 			seed_spawner: RecordingSpawner::default(),
@@ -154,9 +166,12 @@ impl Sandbox {
 			config_path: Some(self.config_path.clone()),
 			cwd: cwd.map(Path::to_path_buf),
 			data_home: Some(self.data_home.clone()),
+			runtime_dir: Some(self.runtime_dir.clone()),
+			home: Some(self.home.clone()),
 			input: self,
 			git,
 			direnv: &self.direnv,
+			desktop: &self.desktop,
 			mode: mode(
 				&OutputOption::default(),
 				stdio.terminal(),

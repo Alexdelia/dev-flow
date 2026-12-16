@@ -662,3 +662,125 @@ fn seed_copies_the_declared_entries() {
 		]
 	);
 }
+
+#[test]
+fn add_renames_a_planless_activity() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-123456"));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(
+		*sandbox.desktop.rename_call.borrow(),
+		[(
+			String::from("branch-123456"),
+			String::from("dev/feature-new")
+		)]
+	);
+	assert_eq!(*sandbox.desktop.current_call.borrow(), 1);
+	assert_eq!(err(&captured), "");
+}
+
+#[test]
+fn add_leaves_non_planless_activity_alone() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("dev/other"));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert!(sandbox.desktop.rename_call.borrow().is_empty());
+}
+
+#[test]
+fn add_rename_failure_warns_but_still_succeeds() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-123456"));
+	*sandbox.desktop.rename_failure.borrow_mut() = true;
+	let directory = fixture.worktree("feature/new");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok);
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+	assert!(err(&captured).contains("cannot rename activity branch-123456"));
+	assert!(err(&captured).contains("rename failed"));
+}
+
+#[test]
+fn add_activity_query_failure_is_non_fatal() {
+	let sandbox = Sandbox::new();
+	sandbox.list("dev", BARE);
+	let fixture = sandbox.bare("dev", &["main"]);
+	*sandbox.desktop.current_failure.borrow_mut() = true;
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok);
+	assert!(err(&captured).contains("cannot read the current activity"));
+	assert!(sandbox.desktop.rename_call.borrow().is_empty());
+}
+
+#[test]
+fn add_git_failure_does_not_query_or_rename_activity() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let mut sandbox = sandbox;
+	sandbox.git =
+		crate::test_support::FakeGit::answering(vec![crate::test_support::FakeGit::failed(
+			"no remote",
+		)]);
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-123456"));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/new"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Unavailable);
+	assert_eq!(*sandbox.desktop.current_call.borrow(), 0);
+	assert!(sandbox.desktop.rename_call.borrow().is_empty());
+}
+
+#[test]
+fn add_of_existing_branch_renames_planless_activity() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-654321"));
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(
+		&sandbox,
+		&["add", "feature/x"],
+		&fixture.worktree("main"),
+		&mut captured,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(
+		*sandbox.desktop.rename_call.borrow(),
+		[(String::from("branch-654321"), String::from("dev/feature-x"))]
+	);
+}

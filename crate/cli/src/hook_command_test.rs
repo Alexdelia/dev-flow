@@ -513,3 +513,60 @@ fn hook_flag_conflicts_with_explicit_arguments() {
 		.expect_err("branch conflicts");
 	assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
 }
+
+#[test]
+fn add_hook_renames_planless_activity_and_prints_path_only() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	set_input(&sandbox, &create_json("feature/auth", &cwd));
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-121212"));
+	let directory = fixture.worktree("feature/auth");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["add", "--hook"], &cwd, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+	assert_eq!(err(&captured), "");
+	assert_eq!(
+		*sandbox.desktop.rename_call.borrow(),
+		[(
+			String::from("branch-121212"),
+			String::from("dev/feature-auth")
+		)]
+	);
+}
+
+#[test]
+fn add_hook_existing_branch_renames_before_returning_path() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	set_input(&sandbox, &create_json("feature/x", &cwd));
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-343434"));
+	let directory = fixture.worktree("feature/x");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["add", "--hook"], &cwd, &mut captured);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+	assert_eq!(err(&captured), "");
+	assert_eq!(
+		*sandbox.desktop.rename_call.borrow(),
+		[(String::from("branch-343434"), String::from("dev/feature-x"))]
+	);
+}
+
+#[test]
+fn add_hook_rename_failure_warns_on_stderr_but_prints_path() {
+	let sandbox = Sandbox::new();
+	let fixture = dev(&sandbox);
+	let cwd = fixture.worktree("main");
+	set_input(&sandbox, &create_json("feature/auth", &cwd));
+	*sandbox.desktop.activity.borrow_mut() = Some(String::from("branch-121212"));
+	*sandbox.desktop.rename_failure.borrow_mut() = true;
+	let directory = fixture.worktree("feature/auth");
+	let mut captured = ui::test_support::captured::captured(None);
+	let exit = ran(&sandbox, &["add", "--hook"], &cwd, &mut captured);
+	assert_eq!(exit, Exit::Ok);
+	assert_eq!(out(&captured), format!("{}\n", directory.display()));
+	assert!(err(&captured).contains("cannot rename activity branch-121212"));
+}

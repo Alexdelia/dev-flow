@@ -13,21 +13,26 @@ use ui::{Mode, OutputOption, Stdio};
 use worktree::SeedSpawner;
 
 use crate::command::{Cli, Command};
+use crate::desktop::{Desktop, ProcessDesktop};
 use crate::direnv::Direnv;
 use crate::hook_input::{PROCESS, StandardInput};
 use crate::seed_process::ProcessSeedSpawner;
-use crate::{mount, repo_command, worktree_command};
+use crate::{mount, repo_command, session_command, view_command, worktree_command};
 
 const DATA_HOME_DIR: &str = ".local/share";
 const DATA_HOME_VARIABLE: &str = "XDG_DATA_HOME";
+const RUNTIME_DIR_VARIABLE: &str = "XDG_RUNTIME_DIR";
 
 pub(crate) struct Session<'a> {
 	pub(crate) config_path: Option<PathBuf>,
 	pub(crate) cwd: Option<PathBuf>,
 	pub(crate) data_home: Option<PathBuf>,
+	pub(crate) runtime_dir: Option<PathBuf>,
+	pub(crate) home: Option<PathBuf>,
 	pub(crate) input: &'a dyn StandardInput,
 	pub(crate) git: &'a dyn Git,
 	pub(crate) direnv: &'a dyn Direnv,
+	pub(crate) desktop: &'a dyn Desktop,
 	pub(crate) mode: Mode,
 	pub(crate) now_second: i64,
 	pub(crate) seed_spawner: &'a dyn SeedSpawner,
@@ -127,6 +132,7 @@ pub(crate) fn dispatch(
 	);
 	let binary = (context.binary)().map_err(|error| error.to_string());
 	let seed_spawner = ProcessSeedSpawner::new(binary, context.detach);
+	let desktop = ProcessDesktop::new(clock, context.runner, &git.runtime);
 	let mut session = Session {
 		config_path: context
 			.env
@@ -136,9 +142,12 @@ pub(crate) fn dispatch(
 			.or_else(repo_list::default_path),
 		cwd: context.env.cwd.as_ref().ok().cloned(),
 		data_home: data_home(context.env.home.as_deref()),
+		runtime_dir: runtime_dir(),
+		home: context.env.home.clone(),
 		input: &PROCESS,
 		git: &git,
 		direnv: &git,
+		desktop: &desktop,
 		mode,
 		now_second: clock.now().as_second(),
 		seed_spawner: &seed_spawner,
@@ -148,6 +157,11 @@ pub(crate) fn dispatch(
 		Command::Core(_) => Err(CliError::usage("core command outside its dispatch")),
 		Command::Repo(command) => repo_command::run(command, &mut session),
 		Command::Worktree(command) => worktree_command::run(command, &mut session),
+		Command::Session(command) => {
+			session_command::dispatch(command, &session);
+			Ok(())
+		}
+		Command::View(command) => view_command::run(command, &mut session),
 	};
 	reported(result, &mut session)
 }
@@ -163,6 +177,12 @@ pub(crate) fn reported(result: Result<(), CliError>, session: &mut Session<'_>) 
 		},
 		|()| Exit::Ok,
 	)
+}
+
+fn runtime_dir() -> Option<PathBuf> {
+	env::var_os(RUNTIME_DIR_VARIABLE)
+		.filter(|value| !value.is_empty() && Path::new(value).is_absolute())
+		.map(PathBuf::from)
 }
 
 fn data_home(home: Option<&Path>) -> Option<PathBuf> {

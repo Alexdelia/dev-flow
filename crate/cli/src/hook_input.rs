@@ -33,6 +33,14 @@ pub(crate) struct RemoveInput {
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct SessionHookInput {
+	pub(crate) session_id: String,
+	pub(crate) cwd: PathBuf,
+	#[serde(default)]
+	pub(crate) new_cwd: Option<PathBuf>,
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct GuardInput {
 	#[serde(default)]
 	pub(crate) cwd: Option<PathBuf>,

@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use app::Exit;
 
-use crate::hook_input::{self, CreateInput, GuardInput, RemoveInput, StandardInput};
+use crate::hook_input::{
+	self, CreateInput, GuardInput, RemoveInput, SessionHookInput, StandardInput,
+};
 
 struct Scripted(&'static str);
 
@@ -62,6 +64,22 @@ fn guard_input_without_cwd_or_command_parses() {
 		hook_input::read(&Scripted(r#"{"tool_input":{}}"#), "PreToolUse").expect("guard input");
 	assert_eq!(input.cwd, None);
 	assert_eq!(input.tool_input.command, None);
+}
+
+#[test]
+fn session_hook_input_reads_new_cwd_and_defaults_it() {
+	let input: SessionHookInput = hook_input::read(
+		&Scripted(r#"{"session_id":"s","cwd":"/work/a","new_cwd":"/work/b"}"#),
+		"SessionStart",
+	)
+	.expect("session input");
+	assert_eq!(input.session_id, "s");
+	assert_eq!(input.cwd, PathBuf::from("/work/a"));
+	assert_eq!(input.new_cwd, Some(PathBuf::from("/work/b")));
+	let fallback: SessionHookInput =
+		hook_input::read(&Scripted(r#"{"session_id":"s","cwd":"/work/a"}"#), "Stop")
+			.expect("session input");
+	assert_eq!(fallback.new_cwd, None);
 }
 
 #[test]

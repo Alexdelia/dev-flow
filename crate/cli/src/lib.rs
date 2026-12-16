@@ -1,5 +1,8 @@
+mod activity_rename;
+mod claude_session;
 mod command;
 mod cwd_file;
+mod desktop;
 mod direnv;
 mod dispatch;
 mod hook_command;
@@ -9,6 +12,9 @@ mod picker;
 mod repo_command;
 mod repo_selection;
 mod seed_process;
+mod session_command;
+mod view_command;
+mod view_open;
 mod worktree_command;
 mod worktree_seed;
 
@@ -30,7 +36,11 @@ mod repo_command_test;
 #[cfg(test)]
 mod repo_selection_test;
 #[cfg(test)]
+mod session_command_test;
+#[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod view_command_test;
 #[cfg(test)]
 mod worktree_command_test;
 #[cfg(test)]

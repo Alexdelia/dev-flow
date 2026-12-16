@@ -43,6 +43,26 @@ impl Picker for TerminalPicker {
 	}
 }
 
+pub(crate) fn pick_index(
+	stdio: &mut Stdio,
+	mode: Mode,
+	candidate: &[String],
+) -> Result<Option<usize>, CliError> {
+	if candidate.is_empty() {
+		return Ok(None);
+	}
+	let item_list: Vec<Fragment> = candidate.iter().map(|label| git::branch(label)).collect();
+	ui::pick(stdio, mode, &item_list, &|| false).map_err(pick_error)
+}
+
+fn pick_error(error: AskError) -> CliError {
+	match error {
+		AskError::Interrupted => CliError::interrupted(),
+		AskError::NoTerminal => CliError::usage("no terminal for the picker"),
+		AskError::Io(error) => CliError::io(format!("the picker stopped: {error}")),
+	}
+}
+
 fn ask_error(error: AskError) -> CliError {
 	match error {
 		AskError::Interrupted => CliError::interrupted(),
