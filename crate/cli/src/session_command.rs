@@ -1,7 +1,7 @@
 use session::SessionEvent;
 
 use crate::command::SessionCommand;
-use crate::dispatch::{CliError, Session};
+use crate::dispatch::Session;
 use crate::hook_input::{self, SessionHookInput};
 
 #[derive(Clone, Copy, Debug)]
@@ -26,25 +26,21 @@ impl HookKind {
 	}
 }
 
-pub(crate) fn dispatch(
-	command: &SessionCommand,
-	session: &mut Session<'_>,
-) -> Result<(), CliError> {
-	match command {
-		SessionCommand::Hook(args) => run(&args.event, session),
-	}
+pub(crate) fn dispatch(command: &SessionCommand, session: &Session<'_>) {
+	let SessionCommand::Hook(args) = command;
+	run(&args.event, session);
 }
 
-fn run(event_name: &str, session: &mut Session<'_>) -> Result<(), CliError> {
+fn run(event_name: &str, session: &Session<'_>) {
 	let Some(kind) = HookKind::parse(event_name) else {
-		return Ok(());
+		return;
 	};
 	let input: SessionHookInput = match hook_input::read(session.input, event_name) {
 		Ok(input) => input,
-		Err(_) => return Ok(()),
+		Err(_) => return,
 	};
 	let Some(runtime_dir) = session.runtime_dir.as_deref() else {
-		return Ok(());
+		return;
 	};
 	let directory = session::directory(runtime_dir);
 	let existing = session::read(&directory, &input.session_id).ok().flatten();
@@ -76,5 +72,4 @@ fn run(event_name: &str, session: &mut Session<'_>) -> Result<(), CliError> {
 			let _ = session::remove(&directory, &input.session_id);
 		}
 	}
-	Ok(())
 }

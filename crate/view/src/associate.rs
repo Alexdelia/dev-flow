@@ -94,7 +94,9 @@ pub(crate) fn action_list(
 		});
 	}
 	for row in row_list.iter().filter(|row| row.stalled) {
-		action_list.push(Action::Open { row: row.clone() });
+		action_list.push(Action::Open {
+			row: Box::new(row.clone()),
+		});
 	}
 	action_list
 }

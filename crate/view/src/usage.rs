@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -22,10 +23,15 @@ impl Totals {
 	}
 
 	fn line(&self) -> String {
-		let minutes = self.wall_ms as f64 / 60_000.0;
-		let mut line = format!("usage {} tok  {minutes:.1} min", self.tokens);
+		let tenths = (self.wall_ms + 3_000) / 6_000;
+		let mut line = format!(
+			"usage {} tok  {}.{} min",
+			self.tokens,
+			tenths / 10,
+			tenths % 10
+		);
 		if self.cost_usd != 0.0 {
-			line.push_str(&format!("  {:.2} usd", self.cost_usd));
+			let _ = write!(line, "  {:.2} usd", self.cost_usd);
 		}
 		line
 	}

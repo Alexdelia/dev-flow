@@ -37,7 +37,7 @@ fn row_id_and_present() {
 
 #[test]
 fn rows_order_by_goal_wait_updated_and_id() {
-	let mut rows = vec![
+	let mut rows = [
 		row("z", "none", Some("user"), Some("2026-12-09")),
 		row("b", "3", None, Some("2026-12-11")),
 		row("a", "3", Some("user"), Some("2026-12-10")),

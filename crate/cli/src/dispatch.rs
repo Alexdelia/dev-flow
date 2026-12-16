@@ -17,7 +17,7 @@ use crate::desktop::{Desktop, ProcessDesktop};
 use crate::direnv::Direnv;
 use crate::hook_input::{PROCESS, StandardInput};
 use crate::seed_process::ProcessSeedSpawner;
-use crate::{mount, repo_command, session_command, worktree_command};
+use crate::{mount, repo_command, session_command, view_command, worktree_command};
 
 const DATA_HOME_DIR: &str = ".local/share";
 const DATA_HOME_VARIABLE: &str = "XDG_DATA_HOME";
@@ -157,7 +157,11 @@ pub(crate) fn dispatch(
 		Command::Core(_) => Err(CliError::usage("core command outside its dispatch")),
 		Command::Repo(command) => repo_command::run(command, &mut session),
 		Command::Worktree(command) => worktree_command::run(command, &mut session),
-		Command::Session(command) => session_command::dispatch(command, &mut session),
+		Command::Session(command) => {
+			session_command::dispatch(command, &session);
+			Ok(())
+		}
+		Command::View(command) => view_command::run(command, &mut session),
 	};
 	reported(result, &mut session)
 }

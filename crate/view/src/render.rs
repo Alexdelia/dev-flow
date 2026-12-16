@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use session::SessionStatus;
 
 use crate::board::{Board, SessionEntry};
@@ -14,8 +16,7 @@ pub fn render(board: &Board) -> String {
 	for (row, id) in board.row_list.iter().zip(&id_list) {
 		let group = (row.goal.clone(), row.goal_name.clone());
 		if previous_group.as_ref() != Some(&group) {
-			output.push_str(&header(&row.goal, row.goal_name.as_deref()));
-			output.push('\n');
+			let _ = writeln!(output, "{}", header(&row.goal, row.goal_name.as_deref()));
 			previous_group = Some(group);
 		}
 		let status = Row::present(row.status.as_deref());
@@ -29,11 +30,12 @@ pub fn render(board: &Board) -> String {
 		let task_width = width.task;
 		let wait_width = width.wait;
 		let question_width = width.question;
-		output.push_str(&format!(
-			"  {id:<id_width$}  {status:<status_width$}  {task:<task_width$}  {wait_cell:<wait_width$}  {updated:<10}  {question_cell:<question_width$}  {next}\n"
-		));
+		let _ = writeln!(
+			output,
+			"  {id:<id_width$}  {status:<status_width$}  {task:<task_width$}  {wait_cell:<wait_width$}  {updated:<10}  {question_cell:<question_width$}  {next}"
+		);
 		if let Some(usage) = &row.usage {
-			output.push_str(&format!("    {usage}\n"));
+			let _ = writeln!(output, "    {usage}");
 		}
 		for session in &row.sessions {
 			output.push_str(&session_line(session));
@@ -46,14 +48,15 @@ pub fn render(board: &Board) -> String {
 		if !board.row_list.is_empty() {
 			output.push('\n');
 		}
-		output.push_str(&format!("proposal: {} open\n", board.proposal_count));
+		let _ = writeln!(output, "proposal: {} open", board.proposal_count);
 	}
 	for session in &board.waiting_list {
-		output.push_str(&format!(
-			"waiting {} {}\n",
+		let _ = writeln!(
+			output,
+			"waiting {} {}",
 			session.id,
 			session.record.cwd.display()
-		));
+		);
 	}
 	output
 }
@@ -76,7 +79,7 @@ impl ColumnWidth {
 			question: 0,
 		};
 		for row in row_list {
-			width.raise_id(row.id().chars().count());
+			width.id = width.id.max(row.id().chars().count());
 			width.status = width
 				.status
 				.max(Row::present(row.status.as_deref()).chars().count());
@@ -94,10 +97,6 @@ impl ColumnWidth {
 		}
 		width
 	}
-
-	fn raise_id(&mut self, length: usize) {
-		self.id = self.id.max(length);
-	}
 }
 
 fn session_line(session: &SessionEntry) -> String {
@@ -113,8 +112,8 @@ fn header(goal: &str, goal_name: Option<&str>) -> String {
 	if goal == "none" {
 		return String::from("none");
 	}
-	match goal_name {
-		Some(name) => format!("{goal} {name}"),
-		None => format!("{goal} (unknown goal)"),
-	}
+	goal_name.map_or_else(
+		|| format!("{goal} (unknown goal)"),
+		|name| format!("{goal} {name}"),
+	)
 }

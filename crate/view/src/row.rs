@@ -60,5 +60,5 @@ fn goal_order(goal: &str) -> u128 {
 }
 
 fn wait_order(wait: Option<&str>) -> u8 {
-	if wait == Some("user") { 0 } else { 1 }
+	u8::from(wait != Some("user"))
 }

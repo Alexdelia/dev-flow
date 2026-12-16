@@ -190,6 +190,10 @@ fn board_merges_rows_associates_sessions_and_orders_actions() {
 		),
 	];
 	let board = build_board(&workspace, &sessions);
+	assert_merge_board(&board, &dev, &folder_path);
+}
+
+fn assert_merge_board(board: &Board, dev: &Path, folder_path: &Path) {
 	assert_eq!(board.proposal_count, 1);
 	assert_eq!(board.rows().len(), 5);
 
@@ -206,7 +210,7 @@ fn board_merges_rows_associates_sessions_and_orders_actions() {
 		merged.directory.as_deref(),
 		Some(dev.join("feature-x").as_path())
 	);
-	assert_eq!(merged.state_folder.as_deref(), Some(folder_path.as_path()));
+	assert_eq!(merged.state_folder.as_deref(), Some(folder_path));
 	assert_eq!(merged.sessions.len(), 1);
 	assert!(!merged.stalled);
 
@@ -250,12 +254,12 @@ fn board_merges_rows_associates_sessions_and_orders_actions() {
 			assert_eq!(session.id, "s-wait-row");
 			assert_eq!(branch.as_deref(), Some("feature/plain"));
 		}
-		other => panic!("expected jump, got {other:?}"),
+		Action::Open { row } => panic!("expected jump, got open {}", row.id()),
 	}
 	for action in &board.action_list[1..] {
 		match action {
 			Action::Open { row } => assert!(row.stalled),
-			other => panic!("expected open, got {other:?}"),
+			Action::Jump { session, .. } => panic!("expected open, got jump {}", session.id),
 		}
 	}
 }
@@ -325,7 +329,7 @@ fn owning_state_root_controls_usage_and_names() {
 fn empty_list_and_sessions_yield_empty_board() {
 	let workspace = Workspace::new();
 	let board = build_board(&workspace, &[]);
-	assert!(board.rows().is_empty());
-	assert!(board.actions().is_empty());
+	assert_eq!(board.rows().len(), 0);
+	assert_eq!(board.actions().len(), 0);
 	assert_eq!(board.proposal_count, 0);
 }

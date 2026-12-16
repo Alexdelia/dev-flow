@@ -64,6 +64,7 @@ fn add(args: &AddArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	)?;
 	allow_direnv(session, &directory)?;
 	record_cwd(args.cwd_file.as_deref(), Some(&directory))?;
+	crate::activity_rename::rename_planless_activity(session, &selected, &branch);
 	session.printed(&directory.display().to_string())
 }
 

@@ -348,6 +348,7 @@ dependencies = [
  "dev-flow-repo",
  "dev-flow-repo-list",
  "dev-flow-session",
+ "dev-flow-view",
  "dev-flow-worktree",
  "insta",
  "serde",

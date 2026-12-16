@@ -60,9 +60,9 @@ impl Desktop for FakeDesktop {
 
 impl FakeDesktop {
 	fn fail_operation(&self) -> io::Result<()> {
-		match self.operation_failure.borrow().as_deref() {
-			Some(message) => Err(io::Error::other(message)),
-			None => Ok(()),
-		}
+		self.operation_failure
+			.borrow()
+			.as_deref()
+			.map_or(Ok(()), |message| Err(io::Error::other(message)))
 	}
 }

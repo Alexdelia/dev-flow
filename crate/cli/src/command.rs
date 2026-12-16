@@ -26,6 +26,14 @@ pub(crate) enum Command {
 	Repo(RepoCommand),
 	#[command(subcommand, hide = true)]
 	Session(SessionCommand),
+	#[command(about = "show waiting sessions and stalled work")]
+	View(ViewArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ViewArgs {
+	#[arg(long, help = "pick a waiting session or stalled branch")]
+	pub(crate) pick: bool,
 }
 
 #[derive(Debug, Subcommand)]

@@ -17,6 +17,7 @@ pub(crate) fn add(session: &mut Session<'_>) -> Result<(), CliError> {
 	let directory = selected.checkout.dir_for(&branch);
 	let existing = worktree_command::existing(&selected.checkout, &branch, &directory)?;
 	if existing == Existing::SameBranch {
+		crate::activity_rename::rename_planless_activity(session, &selected, &branch);
 		return session.printed(&directory.display().to_string());
 	}
 	let default_branch = selected.config.default_branch.clone();
@@ -43,6 +44,7 @@ pub(crate) fn add(session: &mut Session<'_>) -> Result<(), CliError> {
 		SeedMode::Foreground,
 	)?;
 	worktree_command::allow_direnv(session, &directory)?;
+	crate::activity_rename::rename_planless_activity(session, &selected, &branch);
 	session.printed(&directory.display().to_string())
 }
 

@@ -1,0 +1,109 @@
+use view::{Action, Board, SessionEntry};
+
+use crate::command::ViewArgs;
+use crate::dispatch::{CliError, Session};
+use crate::picker;
+use crate::repo_selection;
+use crate::view_open;
+
+const SESSION_PREFIX_LENGTH: usize = 8;
+const EMPTY_PICK_MESSAGE: &str = "nothing waiting or stalled";
+
+pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliError> {
+	let list = repo_selection::loaded(session)?;
+	let entry_list = session_entry_list(session);
+	let board = Board::load(&list, &entry_list)
+		.map_err(|error| CliError::io(format!("cannot build the view: {error}")))?;
+	if !args.pick {
+		return print_board(session, &board);
+	}
+	let action_list = board.actions();
+	if action_list.is_empty() {
+		return session.printed(EMPTY_PICK_MESSAGE);
+	}
+	let label_list: Vec<String> = action_list
+		.iter()
+		.map(|action| action_label(action, session.now_second))
+		.collect();
+	let Some(index) = picker::pick_index(session.stdio, session.mode, &label_list)? else {
+		return Ok(());
+	};
+	let Some(action) = action_list.get(index).cloned() else {
+		return Ok(());
+	};
+	execute(action, session, &list)
+}
+
+fn session_entry_list(session: &Session<'_>) -> Vec<SessionEntry> {
+	let Some(runtime_dir) = session.runtime_dir.as_deref() else {
+		return Vec::new();
+	};
+	let directory = session::directory(runtime_dir);
+	session::read_all(&directory)
+		.unwrap_or_default()
+		.into_iter()
+		.map(|(id, record)| SessionEntry { id, record })
+		.collect()
+}
+
+fn print_board(session: &mut Session<'_>, board: &Board) -> Result<(), CliError> {
+	let text = view::render(board);
+	if text.is_empty() {
+		return Ok(());
+	}
+	let trimmed = text.strip_suffix('\n').unwrap_or(&text);
+	session.printed(trimmed)
+}
+
+fn execute(
+	action: Action,
+	session: &mut Session<'_>,
+	list: &repo_list::RepoList,
+) -> Result<(), CliError> {
+	match action {
+		Action::Jump { session: entry, .. } => jump(&entry, session),
+		Action::Open { row } => view_open::open(&row, session, list),
+	}
+}
+
+fn jump(entry: &SessionEntry, session: &Session<'_>) -> Result<(), CliError> {
+	let Some(activity) = entry.record.activity.as_deref() else {
+		return Err(CliError::usage(format!(
+			"session {} has no recorded activity to activate",
+			entry.id
+		)));
+	};
+	session
+		.desktop
+		.activate_activity(activity)
+		.map_err(|error| CliError::failure(format!("cannot activate activity {activity}: {error}")))
+}
+
+pub(crate) fn action_label(action: &Action, now_second: i64) -> String {
+	match action {
+		Action::Jump { session, branch } => {
+			let prefix: String = session.id.chars().take(SESSION_PREFIX_LENGTH).collect();
+			let place = branch
+				.clone()
+				.unwrap_or_else(|| session.record.cwd.display().to_string());
+			let activity = session.record.activity.as_deref().unwrap_or("no activity");
+			let age = format_age(now_second - session.record.time);
+			format!("waiting {prefix} {place} {activity} {age}")
+		}
+		Action::Open { row } => format!("open {}/{}", row.repo, row.branch),
+	}
+}
+
+fn format_age(elapsed_seconds: i64) -> String {
+	let seconds = elapsed_seconds.max(0);
+	if seconds < 60 {
+		return format!("{seconds}s");
+	}
+	if seconds < 3_600 {
+		return format!("{}m", seconds / 60);
+	}
+	if seconds < 86_400 {
+		return format!("{}h", seconds / 3_600);
+	}
+	format!("{}d", seconds / 86_400)
+}

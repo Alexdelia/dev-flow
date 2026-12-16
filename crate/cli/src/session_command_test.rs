@@ -4,7 +4,6 @@ use std::path::Path;
 use app::Exit;
 use clap::Parser as _;
 use session::{SessionRecord, SessionStatus};
-use ui::test_support::captured::Captured;
 
 use crate::command::{Cli, Command, SessionCommand};
 use crate::dispatch::reported;
@@ -26,10 +25,8 @@ fn run_hook(sandbox: &Sandbox, event: &str, input: &str) -> (Exit, String, Strin
 	let mut captured = ui::test_support::captured::captured(None);
 	let command = parsed(event);
 	let mut session = sandbox.session(&mut captured.stdio, Some(Path::new("/work")));
-	let exit = reported(
-		session_command::dispatch(&command, &mut session),
-		&mut session,
-	);
+	session_command::dispatch(&command, &session);
+	let exit = reported(Ok::<(), crate::dispatch::CliError>(()), &mut session);
 	(
 		exit,
 		captured.out.text().expect("out"),
@@ -169,10 +166,8 @@ fn unknown_event_bad_input_missing_runtime_and_desktop_failure_are_ignored() {
 	*sandbox.input.borrow_mut() = String::from("{");
 	let mut captured = ui::test_support::captured::captured(None);
 	let mut session = sandbox.session(&mut captured.stdio, Some(cwd));
-	let exit = reported(
-		session_command::dispatch(&parsed("session-start"), &mut session),
-		&mut session,
-	);
+	session_command::dispatch(&parsed("session-start"), &session);
+	let exit = reported(Ok::<(), crate::dispatch::CliError>(()), &mut session);
 	assert_eq!(exit, Exit::Ok);
 	assert_eq!(captured.out.text().expect("out"), "");
 
@@ -187,20 +182,12 @@ fn unknown_event_bad_input_missing_runtime_and_desktop_failure_are_ignored() {
 	let mut captured = ui::test_support::captured::captured(None);
 	let mut session = no_runtime.session(&mut captured.stdio, Some(cwd));
 	session.runtime_dir = None;
-	let exit = reported(
-		session_command::dispatch(&parsed("session-start"), &mut session),
-		&mut session,
-	);
+	session_command::dispatch(&parsed("session-start"), &session);
+	let exit = reported(Ok::<(), crate::dispatch::CliError>(()), &mut session);
 	assert_eq!(exit, Exit::Ok);
 	assert_eq!(captured.out.text().expect("out"), "");
 	let directory = session::directory(&no_runtime.runtime_dir);
-	assert_eq!(
-		fs::read_dir(directory)
-			.ok()
-			.map(Iterator::count)
-			.unwrap_or(0),
-		0
-	);
+	assert_eq!(fs::read_dir(directory).ok().map_or(0, Iterator::count), 0);
 }
 
 #[test]

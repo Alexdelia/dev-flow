@@ -68,7 +68,21 @@ impl Desktop for ProcessDesktop<'_> {
 			.arg("current")
 			.capture_stdout()
 			.capture_stderr_apart();
-		let ended = self.checked("current", &program)?;
+		let ended = match self.run_program(&program) {
+			Ok(ended) => ended,
+			Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+			Err(error) => return Err(error),
+		};
+		if !ended.passed() {
+			let detail = if ended.stderr_tail.is_empty() {
+				String::new()
+			} else {
+				format!(": {}", ended.stderr_tail.join("\n"))
+			};
+			return Err(io::Error::other(format!(
+				"dev-flow-desktop current failed{detail}"
+			)));
+		}
 		let trimmed = ended.stdout.trim();
 		Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
 	}

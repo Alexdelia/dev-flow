@@ -25,7 +25,7 @@ pub enum Action {
 		branch: Option<String>,
 	},
 	Open {
-		row: Row,
+		row: Box<Row>,
 	},
 }
 
@@ -52,8 +52,7 @@ impl Board {
 			.iter()
 			.map(|root| {
 				let names = fs::read_to_string(root.join("goal.md"))
-					.map(|text| goal_names(&text))
-					.unwrap_or_default();
+					.map_or_else(|_| BTreeMap::new(), |text| goal_names(&text));
 				(root.clone(), names)
 			})
 			.collect();
