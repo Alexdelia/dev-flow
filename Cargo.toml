@@ -24,6 +24,7 @@ checkout = { package = "dev-flow-checkout", path = "crate/checkout", version = "
 repo = { package = "dev-flow-repo", path = "crate/repo", version = "0.1.0" }
 repo_list = { package = "dev-flow-repo-list", path = "crate/repo-list", version = "0.1.0" }
 session = { package = "dev-flow-session", path = "crate/session", version = "0.1.0" }
+view = { package = "dev-flow-view", path = "crate/view", version = "0.1.0" }
 worktree = { package = "dev-flow-worktree", path = "crate/worktree", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

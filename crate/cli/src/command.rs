@@ -24,6 +24,20 @@ pub(crate) enum Command {
 	Worktree(WorktreeCommand),
 	#[command(subcommand, about = "repo checkout on disk")]
 	Repo(RepoCommand),
+	#[command(subcommand, hide = true)]
+	Session(SessionCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum SessionCommand {
+	#[command(hide = true)]
+	Hook(SessionHookArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct SessionHookArgs {
+	#[arg(value_name = "EVENT", help = "Claude hook event name")]
+	pub(crate) event: String,
 }
 
 #[derive(Debug, Subcommand)]

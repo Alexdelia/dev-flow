@@ -1,5 +1,6 @@
 mod command;
 mod cwd_file;
+mod desktop;
 mod direnv;
 mod dispatch;
 mod hook_command;
@@ -9,6 +10,7 @@ mod picker;
 mod repo_command;
 mod repo_selection;
 mod seed_process;
+mod session_command;
 mod worktree_command;
 mod worktree_seed;
 
@@ -29,6 +31,8 @@ mod picker_test;
 mod repo_command_test;
 #[cfg(test)]
 mod repo_selection_test;
+#[cfg(test)]
+mod session_command_test;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

@@ -347,6 +347,7 @@ dependencies = [
  "dev-flow-checkout",
  "dev-flow-repo",
  "dev-flow-repo-list",
+ "dev-flow-session",
  "dev-flow-worktree",
  "insta",
  "serde",
@@ -377,6 +378,18 @@ dependencies = [
 name = "dev-flow-session"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "dev-flow-view"
+version = "0.1.0"
+dependencies = [
+ "dev-flow-checkout",
+ "dev-flow-repo-list",
+ "dev-flow-session",
  "serde",
  "serde_json",
  "tempfile",
