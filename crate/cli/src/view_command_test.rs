@@ -2,10 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use app::Exit;
-use clap::Parser as _;
+use clap::{ColorChoice, Parser as _};
 use session::{SessionRecord, SessionStatus};
 use ui::test_support::captured::Captured;
 use ui::test_support::scripted_prompter::{ScriptedAnswer, ScriptedPrompter};
+use ui::{ColorEnv, OutputOption, UiEnv};
 
 use crate::command::{Cli, Command};
 use crate::dispatch::reported;
@@ -88,6 +89,27 @@ fn ran(
 	pick: Option<usize>,
 	cwd: Option<&Path>,
 ) -> (Exit, Captured) {
+	ran_with_option(
+		sandbox,
+		argument,
+		pick,
+		cwd,
+		OutputOption {
+			color: Some(ColorChoice::Never),
+			..OutputOption::default()
+		},
+		&UiEnv::default(),
+	)
+}
+
+fn ran_with_option(
+	sandbox: &Sandbox,
+	argument: &[&str],
+	pick: Option<usize>,
+	cwd: Option<&Path>,
+	option: OutputOption,
+	env: &UiEnv,
+) -> (Exit, Captured) {
 	let mut captured = ui::test_support::captured::captured(Some((20, 80)));
 	if let Some(index) = pick {
 		captured.stdio = captured
@@ -96,8 +118,10 @@ fn ran(
 				Some(index),
 			)])));
 	}
+	let mode = ui::mode(&option, captured.stdio.terminal(), env, &view::THEME);
 	let args = parsed(argument);
 	let mut session = sandbox.session(&mut captured.stdio, cwd);
+	session.mode = mode;
 	let exit = reported(view_command::run(&args, &mut session), &mut session);
 	(exit, captured)
 }
@@ -141,6 +165,107 @@ fn list_prints_the_board_with_associated_session() {
 	assert!(text.contains("    session 12345678 waiting\n"));
 	assert!(!text.contains("    stalled\n"));
 	assert_eq!(err(&captured), "");
+}
+
+#[test]
+fn list_plain_output_prints_all_sections_without_ansi() {
+	let sandbox = Sandbox::new();
+	let fixture = dev_with_feature(&sandbox);
+	let cwd = fixture.worktree("feature/x");
+	write_session(
+		&sandbox,
+		"1234567890abcdef",
+		SessionStatus::Waiting,
+		&cwd,
+		Some("dev/feature-x"),
+	);
+	let (exit, captured) = ran(&sandbox, &[], None, Some(&cwd));
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	let text = out(&captured);
+	assert!(text.starts_with("needs you 1\ndev/feature-x"), "{text}");
+	assert!(!text.contains('\u{1b}'), "{text:?}");
+	assert!(
+		text.contains("\nin motion 0\nnone\n\nstalled 0\nnone\n\nno plan data 0\nnone\n"),
+		"{text}"
+	);
+}
+
+#[test]
+fn list_no_color_output_has_no_ansi_on_a_terminal() {
+	let sandbox = Sandbox::new();
+	let fixture = dev_with_feature(&sandbox);
+	let cwd = fixture.worktree("feature/x");
+	let env = UiEnv {
+		color: ColorEnv {
+			no_color: true,
+			..ColorEnv::default()
+		},
+		..UiEnv::default()
+	};
+	let (exit, captured) = ran_with_option(
+		&sandbox,
+		&[],
+		None,
+		Some(&cwd),
+		OutputOption::default(),
+		&env,
+	);
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	let text = out(&captured);
+	assert!(!text.contains('\u{1b}'), "{text:?}");
+	assert!(text.starts_with("needs you 0\nnone\n"), "{text}");
+}
+
+#[test]
+fn list_color_always_output_uses_the_view_theme() {
+	let sandbox = Sandbox::new();
+	let fixture = dev_with_feature(&sandbox);
+	let cwd = fixture.worktree("feature/x");
+	let option = OutputOption {
+		color: Some(ColorChoice::Always),
+		..OutputOption::default()
+	};
+	let (exit, captured) =
+		ran_with_option(&sandbox, &[], None, Some(&cwd), option, &UiEnv::default());
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	let text = out(&captured);
+	assert!(
+		text.contains("\u{1b}[33mneeds you \u{1b}[0m\u{1b}[2m0\u{1b}[0m"),
+		"{text:?}"
+	);
+	assert!(
+		text.contains("\u{1b}[38;2;130;170;255mbuild\u{1b}[0m"),
+		"{text:?}"
+	);
+}
+
+#[test]
+fn list_markup_output_keeps_leaf_tags() {
+	let sandbox = Sandbox::new();
+	let fixture = dev_with_feature(&sandbox);
+	let cwd = fixture.worktree("feature/x");
+	write_session(
+		&sandbox,
+		"1234567890abcdef",
+		SessionStatus::Waiting,
+		&cwd,
+		Some("dev/feature-x"),
+	);
+	let option = OutputOption {
+		markup: true,
+		..OutputOption::default()
+	};
+	let (exit, captured) =
+		ran_with_option(&sandbox, &[], None, Some(&cwd), option, &UiEnv::default());
+	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	let text = out(&captured);
+	assert!(text.contains("{section}needs you 1{/}"), "{text:?}");
+	assert!(text.contains("{plan_id}dev/feature-x{/}"), "{text:?}");
+	assert!(text.contains("{phase}build{/}"), "{text:?}");
+	assert!(
+		text.contains("{note}session 12345678 waiting{/}"),
+		"{text:?}"
+	);
 }
 
 #[test]

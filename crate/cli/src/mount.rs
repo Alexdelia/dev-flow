@@ -21,7 +21,7 @@ pub fn main_entry() -> ExitCode {
 	cli_core::main::<Cli, _>(
 		APP,
 		UninheritedEnv::NONE,
-		&cli_core::THEME,
+		&view::THEME,
 		&app::DefaultRunSetting,
 		|cli, argument_list, option, context| dispatch(&cli, argument_list, option, context),
 	)

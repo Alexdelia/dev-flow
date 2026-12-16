@@ -1,4 +1,4 @@
-use ui::{Plain, Serializer};
+use ui::{Ansi, Markup, Plain, Serializer, StyledLine};
 use view::{Action, Board, SessionEntry};
 
 use crate::command::ViewArgs;
@@ -52,13 +52,23 @@ fn print_board(session: &mut Session<'_>, board: &Board) -> Result<(), CliError>
 	if line_list.is_empty() {
 		return Ok(());
 	}
-	let serializer = Plain::new(&view::THEME);
-	let text = line_list
+	let mode = session.mode;
+	let text = if mode.markup {
+		join_lines(&Markup::new(mode.theme), &line_list)
+	} else if mode.color.stdout {
+		join_lines(&Ansi::new(mode.theme, mode.glyph, true), &line_list)
+	} else {
+		join_lines(&Plain::new(mode.theme), &line_list)
+	};
+	session.printed(&text)
+}
+
+fn join_lines(serializer: &dyn Serializer, line_list: &[StyledLine]) -> String {
+	line_list
 		.iter()
 		.map(|line| serializer.line(line))
 		.collect::<Vec<_>>()
-		.join("\n");
-	session.printed(&text)
+		.join("\n")
 }
 
 fn execute(
