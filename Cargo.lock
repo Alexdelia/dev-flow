@@ -144,7 +144,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 [[package]]
 name = "cli-core"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "clap_complete",
@@ -162,7 +162,7 @@ dependencies = [
 [[package]]
 name = "cli-core-app"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "cli-core-clock",
@@ -178,7 +178,7 @@ dependencies = [
 [[package]]
 name = "cli-core-clock"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "jiff",
  "tokio",
@@ -187,7 +187,7 @@ dependencies = [
 [[package]]
 name = "cli-core-completion"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "clap_complete",
@@ -198,7 +198,7 @@ dependencies = [
 [[package]]
 name = "cli-core-config"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -210,7 +210,7 @@ dependencies = [
 [[package]]
 name = "cli-core-doctor"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "cli-core-app",
  "cli-core-proc",
@@ -220,7 +220,7 @@ dependencies = [
 [[package]]
 name = "cli-core-exec"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -232,7 +232,7 @@ dependencies = [
 [[package]]
 name = "cli-core-lockfile"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "cli-core-clock",
  "rustix",
@@ -241,7 +241,7 @@ dependencies = [
 [[package]]
 name = "cli-core-log-filter"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "cli-core-proc",
  "cli-core-ui",
@@ -250,7 +250,7 @@ dependencies = [
 [[package]]
 name = "cli-core-proc"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "cli-core-clock",
  "cli-core-ui",
@@ -265,7 +265,7 @@ dependencies = [
 [[package]]
 name = "cli-core-replay"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -276,7 +276,7 @@ dependencies = [
 [[package]]
 name = "cli-core-signal"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "cli-core-app",
  "cli-core-clock",
@@ -288,7 +288,7 @@ dependencies = [
 [[package]]
 name = "cli-core-ui"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?rev=8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61#8c0b07b3e01cb68158c4ffe2f5f008f95c45aa61"
+source = "git+https://github.com/Alexdelia/cli-core?rev=02796fc2c5a1bbcde9c6b8c36d01708a2067197b#02796fc2c5a1bbcde9c6b8c36d01708a2067197b"
 dependencies = [
  "anstyle-parse",
  "base64",
@@ -388,12 +388,15 @@ dependencies = [
 name = "dev-flow-view"
 version = "0.1.0"
 dependencies = [
+ "cli-core-ui",
  "dev-flow-checkout",
  "dev-flow-repo-list",
  "dev-flow-session",
+ "jiff",
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-width",
 ]
 
 [[package]]
@@ -920,9 +923,9 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tracing"
-version = "0.1.44"
+version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
+checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
 dependencies = [
  "pin-project-lite",
  "tracing-core",
@@ -936,9 +939,9 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "tracing-subscriber"
-version = "0.3.23"
+version = "0.3.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319"
+checksum = "9e98ad6ef3fc67ef03a0d0907ced80cb96de58862a9bcca4cb7b97405178c213"
 dependencies = [
  "sharded-slab",
  "thread_local",

@@ -1,0 +1,170 @@
+use std::collections::BTreeSet;
+
+use ui::test_support::{
+	LEAF_PATH_LIST, PLAIN_KEY_LIST, sample_list, theme_coverage, theme_meaning,
+};
+use ui::{Ansi, Fragment, GlyphMode, Piece, Serializer, StyledLine, Tone};
+
+use crate::leaf::section::Section;
+use crate::leaf::{
+	goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
+};
+use crate::theme::THEME;
+
+const APP_LEAF_PATH_LIST: &[&str] = &[
+	"goal", "missing", "muted", "note", "phase", "plan_id", "progress", "proposal", "question",
+	"section",
+];
+const APP_PLAIN_KEY_LIST: &[&str] = &["proposal.gap"];
+
+fn section_sample_list() -> Vec<(&'static str, Fragment)> {
+	vec![
+		(
+			"section.needs_you",
+			section::section_heading(Section::NeedsYou, 4),
+		),
+		(
+			"section.in_motion",
+			section::section_heading(Section::InMotion, 2),
+		),
+		(
+			"section.stalled",
+			section::section_heading(Section::Stalled, 3),
+		),
+		(
+			"section.no_plan_data",
+			section::section_heading(Section::NoPlanData, 1),
+		),
+		(
+			"section.zero",
+			section::section_heading(Section::NeedsYou, 0),
+		),
+	]
+}
+
+fn cell_sample_list() -> Vec<(&'static str, Fragment)> {
+	vec![
+		("plan_id", plan_id::plan_id("dev-flow", "view-output")),
+		("phase.spec", phase::phase("spec")),
+		("phase.plan", phase::phase("plan")),
+		("phase.build", phase::phase("build")),
+		("phase.review", phase::phase("review")),
+		("phase.land", phase::phase("land")),
+		("phase.blocked", phase::phase("blocked")),
+		("phase.done", phase::phase("done")),
+		("phase.unknown", phase::phase("paused")),
+		(
+			"progress",
+			progress::progress(Some("11/16")).expect("progress"),
+		),
+		(
+			"progress.zero",
+			progress::progress(Some("0/0")).expect("progress"),
+		),
+		("question", question::question(3)),
+		("goal", goal::goal("7")),
+		("note", note::note("review Task 4")),
+	]
+}
+
+fn footer_sample_list() -> Vec<(&'static str, Fragment)> {
+	vec![
+		("missing", missing::missing()),
+		("muted", muted::muted("none")),
+		("proposal", proposal::proposal(45)),
+	]
+}
+
+fn app_sample_list() -> Vec<(&'static str, Fragment)> {
+	[
+		section_sample_list(),
+		cell_sample_list(),
+		footer_sample_list(),
+	]
+	.concat()
+}
+
+fn styled(fragment: Fragment) -> StyledLine {
+	StyledLine {
+		piece_list: vec![Piece::Fragment(fragment)],
+		tone: Tone::Normal,
+	}
+}
+
+fn ansi(fragment: Fragment) -> String {
+	Ansi::new(&THEME, GlyphMode::Ascii, true).line(&styled(fragment))
+}
+
+#[test]
+fn theme_covers_every_view_leaf() {
+	theme_coverage(
+		&THEME,
+		&[sample_list(), app_sample_list()].concat(),
+		&[PLAIN_KEY_LIST, APP_PLAIN_KEY_LIST].concat(),
+		&[LEAF_PATH_LIST, APP_LEAF_PATH_LIST].concat(),
+	);
+}
+
+#[test]
+fn theme_meaning_is_consistent() {
+	theme_meaning(&THEME);
+}
+
+#[test]
+fn sample_names_are_unique() {
+	let name_set: BTreeSet<&str> = app_sample_list().iter().map(|(name, _)| *name).collect();
+	assert_eq!(name_set.len(), app_sample_list().len());
+}
+
+#[test]
+fn status_palette_follows_the_spec() {
+	let table = [
+		("build", "\u{1b}[38;2;130;170;255mbuild\u{1b}[0m"),
+		("plan", "\u{1b}[38;2;255;180;84mplan\u{1b}[0m"),
+		("spec", "\u{1b}[38;2;199;146;234mspec\u{1b}[0m"),
+		("review", "\u{1b}[38;2;255;143;171mreview\u{1b}[0m"),
+		("land", "\u{1b}[38;2;78;201;176mland\u{1b}[0m"),
+		(
+			"blocked",
+			"\u{1b}[38;2;255;107;107m\u{1b}[1mblocked\u{1b}[0m",
+		),
+		("done", "\u{1b}[32m\u{1b}[2mdone\u{1b}[0m"),
+		("paused", "paused"),
+	];
+	for (word, expected) in table {
+		assert_eq!(ansi(phase::phase(word)), expected, "{word}");
+	}
+}
+
+#[test]
+fn section_heading_colors_and_zero_count_are_distinct() {
+	assert_eq!(
+		ansi(section::section_heading(Section::NeedsYou, 4)),
+		"\u{1b}[33mneeds you \u{1b}[0m\u{1b}[33m\u{1b}[1m4\u{1b}[0m"
+	);
+	assert_eq!(
+		ansi(section::section_heading(Section::InMotion, 0)),
+		"\u{1b}[36min motion \u{1b}[0m\u{1b}[2m0\u{1b}[0m"
+	);
+}
+
+#[test]
+fn cells_and_footer_carry_their_fixed_colors() {
+	assert_eq!(
+		ansi(plan_id::plan_id("dev-flow", "view-output")),
+		"\u{1b}[35m\u{1b}[1mdev-flow\u{1b}[0m\u{1b}[2m/\u{1b}[0m\u{1b}[35m\u{1b}[1mview-output\u{1b}[0m"
+	);
+	assert_eq!(ansi(goal::goal("7")), "\u{1b}[32mg7\u{1b}[0m");
+	assert_eq!(
+		ansi(progress::progress(Some("11/16")).expect("progress")),
+		"\u{1b}[32m\u{1b}[1m11\u{1b}[0m\u{1b}[2m/\u{1b}[0m\u{1b}[1m16\u{1b}[0m"
+	);
+	assert_eq!(
+		ansi(progress::progress(Some("0/0")).expect("progress")),
+		"\u{1b}[2m0/0\u{1b}[0m"
+	);
+	assert_eq!(
+		ansi(proposal::proposal(45)),
+		"\u{1b}[33m\u{1b}[1m45\u{1b}[0m \u{1b}[33mproposals open\u{1b}[0m"
+	);
+}

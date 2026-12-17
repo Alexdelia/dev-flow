@@ -128,7 +128,7 @@ pub(crate) fn dispatch(
 		&option,
 		context.stdio.terminal(),
 		&context.env.ui,
-		&cli_core::THEME,
+		&view::THEME,
 	);
 	let binary = (context.binary)().map_err(|error| error.to_string());
 	let seed_spawner = ProcessSeedSpawner::new(binary, context.detach);

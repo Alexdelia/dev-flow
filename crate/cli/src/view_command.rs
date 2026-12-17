@@ -1,3 +1,4 @@
+use ui::{Ansi, Markup, Plain, Serializer, StyledLine};
 use view::{Action, Board, SessionEntry};
 
 use crate::command::ViewArgs;
@@ -47,12 +48,27 @@ fn session_entry_list(session: &Session<'_>) -> Vec<SessionEntry> {
 }
 
 fn print_board(session: &mut Session<'_>, board: &Board) -> Result<(), CliError> {
-	let text = view::render(board);
-	if text.is_empty() {
+	let line_list = view::render(board, session.now_second);
+	if line_list.is_empty() {
 		return Ok(());
 	}
-	let trimmed = text.strip_suffix('\n').unwrap_or(&text);
-	session.printed(trimmed)
+	let mode = session.mode;
+	let text = if mode.markup {
+		join_lines(&Markup::new(mode.theme), &line_list)
+	} else if mode.color.stdout {
+		join_lines(&Ansi::new(mode.theme, mode.glyph, true), &line_list)
+	} else {
+		join_lines(&Plain::new(mode.theme), &line_list)
+	};
+	session.printed(&text)
+}
+
+fn join_lines(serializer: &dyn Serializer, line_list: &[StyledLine]) -> String {
+	line_list
+		.iter()
+		.map(|line| serializer.line(line))
+		.collect::<Vec<_>>()
+		.join("\n")
 }
 
 fn execute(

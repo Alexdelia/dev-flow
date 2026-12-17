@@ -176,7 +176,7 @@ impl Sandbox {
 				&OutputOption::default(),
 				stdio.terminal(),
 				&ui::UiEnv::default(),
-				&ui::THEME,
+				&view::THEME,
 			),
 			now_second: NOW_SECOND,
 			seed_spawner: &self.seed_spawner,

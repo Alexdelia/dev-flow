@@ -10,7 +10,7 @@ fn mode() -> ui::Mode {
 		&OutputOption::default(),
 		&ui::Terminal::default(),
 		&ui::UiEnv::default(),
-		&ui::THEME,
+		&view::THEME,
 	)
 }
 
