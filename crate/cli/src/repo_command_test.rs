@@ -170,7 +170,7 @@ fn a_failed_clone_removes_the_created_directory() {
 fn add_without_one_root_is_usage() {
 	let sandbox = Sandbox::new();
 	sandbox.write_list(&format!(
-		r#"{{"version":1,"root":[{{"path":"{}","state_root":null}},{{"path":"{}","state_root":null}}],"repo":{{}}}}"#,
+		r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":null}},{{"name":"other","path":"{}","state_root":null}}],"repo":{{}}}}"#,
 		sandbox.root.display(),
 		sandbox.dir.path().join("second").display()
 	));

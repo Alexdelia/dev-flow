@@ -35,7 +35,7 @@ impl Workspace {
 
 	fn list(&self) -> RepoList {
 		let text = format!(
-			r#"{{"version":1,"root":[{{"path":"{}","state_root":"{}"}},{{"path":"{}","state_root":"{}"}}],"repo":{{"dev":{{"layout":"bare","default_branch":"main"}},"plain":{{"layout":"plain"}}}}}}"#,
+			r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":"{}"}},{{"name":"unused","path":"{}","state_root":"{}"}}],"repo":{{"dev":{{"layout":"bare","default_branch":"main"}},"plain":{{"layout":"plain"}}}}}}"#,
 			self.p_root.display(),
 			self.state_one.display(),
 			self.temp.path().join("unused").display(),

@@ -22,7 +22,7 @@ fn state_root(sandbox: &Sandbox) -> PathBuf {
 fn list_with_state(sandbox: &Sandbox, repo_json: &str) {
 	let state = state_root(sandbox);
 	sandbox.write_list(&format!(
-		r#"{{"version":1,"root":[{{"path":"{}","state_root":"{}"}}],"repo":{repo_json}}}"#,
+		r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":"{}"}}],"repo":{repo_json}}}"#,
 		sandbox.root.display(),
 		state.display()
 	));
