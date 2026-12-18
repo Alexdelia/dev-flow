@@ -28,6 +28,7 @@ fn list(root: RootConfig) -> RepoList {
 
 fn root(path: &Path, state_root: Option<&Path>) -> RootConfig {
 	RootConfig {
+		name: String::from("p"),
 		path: path.to_path_buf(),
 		state_root: state_root.map(Path::to_path_buf),
 	}

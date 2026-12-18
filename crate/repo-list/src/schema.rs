@@ -14,6 +14,7 @@ pub struct RepoList {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct RootConfig {
+	pub name: String,
 	pub path: PathBuf,
 	pub state_root: Option<PathBuf>,
 }

@@ -3,9 +3,25 @@ use crate::{Layout, RepoList};
 
 const MINIMAL: &str = r#"{
 	"version": 1,
-	"root": [{ "path": "/home/alex/p", "state_root": "/home/alex/p/llm-state" }],
+	"root": [{ "name": "p", "path": "/home/alex/p", "state_root": "/home/alex/p/llm-state" }],
 	"repo": { "nixconf": { "layout": "bare" } }
 }"#;
+
+#[test]
+fn root_name_parses() {
+	let list = RepoList::parse(MINIMAL).expect("minimal list");
+	assert_eq!(list.root[0].name, "p");
+}
+
+#[test]
+fn root_without_name_is_refused() {
+	let text = r#"{
+		"version": 1,
+		"root": [{ "path": "/home/alex/p", "state_root": null }],
+		"repo": {}
+	}"#;
+	assert!(matches!(RepoList::parse(text), Err(ParseError::Json(_))));
+}
 
 #[test]
 fn repo_defaults_are_main_tracked_and_hooked() {
