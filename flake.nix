@@ -18,15 +18,22 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
     {
+      self,
       nixpkgs,
       git-hooks,
       treefmt-nix,
       crane,
       rust-overlay,
+      home-manager,
       ...
     }:
     let
@@ -69,6 +76,8 @@
     {
       formatter.${system} = treefmt;
 
+      homeModules.default = import ./module { inherit self; };
+
       packages.${system}.default = craneLib.buildPackage (
         build // { cargoArtifacts = craneLib.buildDepsOnly build; }
       );
@@ -76,6 +85,9 @@
       devShells.${system}.default = devShell;
 
       checks.${system} = {
+        module = import ./dx/nix/module-check.nix {
+          inherit self pkgs home-manager;
+        };
         pre-commit = hook;
         inherit (rustCheck) clippy deny;
         treefmt = format.config.build.check ./.;
