@@ -25,6 +25,7 @@ mod root;
 mod root_test;
 mod row;
 mod scan;
+mod slow_runner;
 mod theme;
 #[cfg(test)]
 mod theme_test;
@@ -34,6 +35,7 @@ pub use board::{Action, Board, SessionEntry};
 pub use render::render;
 pub use root::{default_root, root_for_cwd, root_named, roots};
 pub use row::Row;
+pub use slow_runner::{SlowRunner, StatusOutput};
 pub use theme::THEME;
 
 #[cfg(test)]
@@ -47,9 +49,13 @@ mod git_fact_needed_test;
 #[cfg(test)]
 mod git_fact_test;
 #[cfg(test)]
+mod git_fact_upstream_test;
+#[cfg(test)]
 mod render_test;
 #[cfg(test)]
 mod row_test;
+#[cfg(test)]
+mod slow_runner_test;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

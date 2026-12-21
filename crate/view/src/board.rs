@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use checkout::Git;
 use repo_list::{RepoList, RootConfig};
@@ -113,8 +114,8 @@ impl Board {
 			row.sessions.sort_by(|left, right| left.id.cmp(&right.id));
 			row.stalled = row.sessions.is_empty();
 			row.fact_map = fact_map(row);
-			let git_facts = git_fact::row_facts(row, git, &git_key_set);
-			row.fact_map.extend(git_facts);
+			let git_facts = git_fact::row_facts(row, git, &git_key_set, Duration::from_secs(20));
+			row.fact_map.extend(git_facts.value_map);
 		}
 		row_list.sort_by(Row::compare_rows);
 		let other_associated: Vec<bool> = any_associated
