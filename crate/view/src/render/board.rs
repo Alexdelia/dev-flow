@@ -63,6 +63,9 @@ fn append_sections(
 			for entry in &row.sessions {
 				line_list.push(line::session_line(entry));
 			}
+			for detail in &row.detail_list {
+				line_list.push(line::detail_line(detail));
+			}
 			if let Some(hint) = &group.hint {
 				line_list.push(line::detail_line(&hint_text(hint, row)));
 			}

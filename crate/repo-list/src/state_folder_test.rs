@@ -21,6 +21,9 @@ fn list(root: RootConfig) -> RepoList {
 				prune: Vec::new(),
 				hook: true,
 				hook_route: None,
+				fetch: false,
+				status_command: None,
+				status_timeout_second: 20,
 			},
 		)]),
 	}
@@ -35,6 +38,7 @@ fn root(path: &Path, state_root: Option<&Path>) -> RootConfig {
 		plan: None,
 		section: None,
 		column: None,
+		fetch_parallel: 4,
 	}
 }
 

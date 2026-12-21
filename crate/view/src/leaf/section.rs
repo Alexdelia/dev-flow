@@ -23,6 +23,18 @@ pub(crate) enum SectionTone {
 	Bad,
 }
 
+impl From<repo_list::SectionTone> for SectionTone {
+	fn from(tone: repo_list::SectionTone) -> Self {
+		match tone {
+			repo_list::SectionTone::Attention => Self::Attention,
+			repo_list::SectionTone::Active => Self::Active,
+			repo_list::SectionTone::Muted => Self::Muted,
+			repo_list::SectionTone::Good => Self::Good,
+			repo_list::SectionTone::Bad => Self::Bad,
+		}
+	}
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct SectionHeading {
 	pub(crate) count: usize,

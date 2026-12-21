@@ -1,5 +1,6 @@
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Default)]
 pub struct GitOutput {
@@ -13,6 +14,7 @@ pub struct GitStep {
 	pub name: &'static str,
 	pub directory: PathBuf,
 	pub argument: Vec<String>,
+	pub timeout: Option<Duration>,
 }
 
 impl GitStep {
@@ -22,6 +24,20 @@ impl GitStep {
 			name,
 			directory: directory.to_path_buf(),
 			argument: argument.iter().map(|item| (*item).to_owned()).collect(),
+			timeout: None,
+		}
+	}
+
+	#[must_use]
+	pub fn bounded(
+		directory: &Path,
+		name: &'static str,
+		argument: &[&str],
+		timeout: Duration,
+	) -> Self {
+		Self {
+			timeout: Some(timeout),
+			..Self::new(directory, name, argument)
 		}
 	}
 }

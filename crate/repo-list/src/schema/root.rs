@@ -16,6 +16,8 @@ pub struct RootConfig {
 	pub section: Option<Vec<SectionConfig>>,
 	#[serde(default)]
 	pub column: Option<Vec<String>>,
+	#[serde(default = "default_fetch_parallel")]
+	pub fetch_parallel: usize,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -65,4 +67,8 @@ pub enum WhenValue {
 
 fn default_progress_file() -> String {
 	String::from("progress.md")
+}
+
+const fn default_fetch_parallel() -> usize {
+	4
 }

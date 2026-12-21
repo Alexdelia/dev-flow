@@ -23,6 +23,8 @@ mod git_dir_of_test;
 #[cfg(test)]
 mod git_dir_test;
 #[cfg(test)]
+mod git_test;
+#[cfg(test)]
 mod ref_store_test;
 #[cfg(test)]
 mod upstream_test;

@@ -16,6 +16,7 @@ use crate::command::{Cli, Command};
 use crate::desktop::{Desktop, ProcessDesktop};
 use crate::direnv::Direnv;
 use crate::hook_input::{PROCESS, StandardInput};
+use crate::process_slow::ProcessSlow;
 use crate::seed_process::ProcessSeedSpawner;
 use crate::{mount, repo_command, session_command, view_command, worktree_command};
 
@@ -31,6 +32,7 @@ pub(crate) struct Session<'a> {
 	pub(crate) home: Option<PathBuf>,
 	pub(crate) input: &'a dyn StandardInput,
 	pub(crate) git: &'a dyn Git,
+	pub(crate) slow: &'a dyn view::SlowRunner,
 	pub(crate) direnv: &'a dyn Direnv,
 	pub(crate) desktop: &'a dyn Desktop,
 	pub(crate) mode: Mode,
@@ -133,6 +135,7 @@ pub(crate) fn dispatch(
 	let binary = (context.binary)().map_err(|error| error.to_string());
 	let seed_spawner = ProcessSeedSpawner::new(binary, context.detach);
 	let desktop = ProcessDesktop::new(clock, context.runner, &git.runtime);
+	let slow = ProcessSlow::new(clock, context.terminate);
 	let mut session = Session {
 		config_path: context
 			.env
@@ -146,6 +149,7 @@ pub(crate) fn dispatch(
 		home: context.env.home.clone(),
 		input: &PROCESS,
 		git: &git,
+		slow: &slow,
 		direnv: &git,
 		desktop: &desktop,
 		mode,

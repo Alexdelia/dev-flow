@@ -9,6 +9,8 @@ mod hook_command;
 mod hook_input;
 mod mount;
 mod picker;
+mod process_limit;
+mod process_slow;
 mod repo_command;
 mod repo_selection;
 mod seed_process;
@@ -32,6 +34,10 @@ mod hook_input_test;
 #[cfg(test)]
 mod picker_test;
 #[cfg(test)]
+mod process_limit_test;
+#[cfg(test)]
+mod process_slow_test;
+#[cfg(test)]
 mod repo_command_test;
 #[cfg(test)]
 mod repo_selection_test;
@@ -41,6 +47,12 @@ mod session_command_test;
 mod test_support;
 #[cfg(test)]
 mod view_list_test;
+#[cfg(test)]
+mod view_live_test;
+#[cfg(test)]
+mod view_non_live_test;
+#[cfg(test)]
+mod view_pick_board_test;
 #[cfg(test)]
 mod view_pick_test;
 #[cfg(test)]

@@ -36,6 +36,54 @@ fn repo_defaults_are_main_tracked_and_hooked() {
 }
 
 #[test]
+fn slow_fields_default() {
+	let list = RepoList::parse(MINIMAL).expect("minimal list");
+	let repo = list.repo("nixconf").expect("nixconf");
+	assert!(!repo.fetch);
+	assert_eq!(repo.status_command, None);
+	assert_eq!(repo.status_timeout_second, 20);
+}
+
+fn placeholder(name: &str) -> String {
+	format!("{{{name}}}")
+}
+
+#[test]
+fn slow_fields_parse() {
+	let template = r#"{
+		"version": 1,
+		"root": [],
+		"repo": {
+			"sample": {
+				"layout": "bare",
+				"fetch": true,
+				"status_command": ["provider", "BRANCH", "FOLDER", "WORKTREE", "REPO"],
+				"status_timeout_second": 5
+			}
+		}
+	}"#;
+	let text = template
+		.replace("BRANCH", &placeholder("branch"))
+		.replace("FOLDER", &placeholder("folder"))
+		.replace("WORKTREE", &placeholder("worktree"))
+		.replace("REPO", &placeholder("repo"));
+	let list = RepoList::parse(&text).expect("slow list");
+	let repo = list.repo("sample").expect("sample");
+	assert!(repo.fetch);
+	assert_eq!(
+		repo.status_command,
+		Some(vec![
+			String::from("provider"),
+			placeholder("branch"),
+			placeholder("folder"),
+			placeholder("worktree"),
+			placeholder("repo")
+		])
+	);
+	assert_eq!(repo.status_timeout_second, 5);
+}
+
+#[test]
 fn plain_layout_parses() {
 	let text = r#"{
 		"version": 1,

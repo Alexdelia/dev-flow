@@ -63,6 +63,9 @@ pub(crate) fn worktree_rows(
 				default_branch: config.default_branch.clone(),
 				plan_present: false,
 				fact_map: BTreeMap::new(),
+				cell_state_map: BTreeMap::new(),
+				remote_map: BTreeMap::new(),
+				detail_list: Vec::new(),
 			};
 			let _ = rows.insert((repo.clone(), folder), row);
 		}
@@ -235,6 +238,9 @@ fn folder_row(
 		default_branch,
 		plan_present: true,
 		fact_map: BTreeMap::new(),
+		cell_state_map: BTreeMap::new(),
+		remote_map: BTreeMap::new(),
+		detail_list: Vec::new(),
 	})
 }
 

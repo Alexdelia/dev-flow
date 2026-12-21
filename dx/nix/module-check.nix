@@ -55,12 +55,22 @@ let
                 "git.upstream"
                 "next"
               ];
+              fetch_parallel = 2;
             };
             dev.path = "/tmp";
           };
           repo = {
             bare = {
               layout = "bare";
+              fetch = true;
+              status_command = [
+                "provider"
+                "{branch}"
+                "{folder}"
+                "{worktree}"
+                "{repo}"
+              ];
+              status_timeout_second = 5;
               link."AGENTS.md" = pkgs.writeText "agents.md" "agents\n";
             };
             plain.layout = "plain";
@@ -90,6 +100,19 @@ pkgs.runCommand "module-check" { } ''
       and $p.section[0].when[1].session == ["waiting", "working"]
       and $p.section[0].hint == "open {worktree}"
       and $p.column == ["status", "git.dirty", "git.upstream", "next"]
+      and $p.fetch_parallel == 2
+  ' "$home/.config/dev-flow/repo-list.json"
+  ${pkgs.jq}/bin/jq -e '
+    .repo.bare as $r
+    | $r.fetch == true
+      and $r.status_command == ["provider", "{branch}", "{folder}", "{worktree}", "{repo}"]
+      and $r.status_timeout_second == 5
+  ' "$home/.config/dev-flow/repo-list.json"
+  ${pkgs.jq}/bin/jq -e '
+    .repo.plain as $r
+    | $r.fetch == false
+      and ($r.status_command == null)
+      and $r.status_timeout_second == 20
   ' "$home/.config/dev-flow/repo-list.json"
   touch $out
 ''

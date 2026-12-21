@@ -1,7 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use repo_list::{RootConfig, SectionConfig, SectionTone as ConfigTone, WhenValue};
 
+use crate::cell_state::CellState;
 use crate::leaf::section::SectionTone;
 
 pub(crate) fn section_list(root: &RootConfig) -> Vec<SectionConfig> {
@@ -10,6 +11,25 @@ pub(crate) fn section_list(root: &RootConfig) -> Vec<SectionConfig> {
 
 pub(crate) fn column_list(root: &RootConfig) -> Vec<String> {
 	root.column.clone().unwrap_or_else(default_column_list)
+}
+
+pub(crate) fn remote_key_set(root: &RootConfig) -> BTreeSet<String> {
+	let mut remote = BTreeSet::new();
+	for column in column_list(root) {
+		if column.starts_with("remote.") {
+			let _ = remote.insert(column);
+		}
+	}
+	for section in section_list(root) {
+		for condition in section.when {
+			for key in condition.keys() {
+				if key.starts_with("remote.") {
+					let _ = remote.insert(key.clone());
+				}
+			}
+		}
+	}
+	remote
 }
 
 pub(crate) fn default_column_list() -> Vec<String> {
@@ -62,11 +82,12 @@ pub(crate) struct ResolvedSection {
 pub(crate) fn resolve_section(
 	section_list: &[SectionConfig],
 	facts: &BTreeMap<String, String>,
+	cell_state_map: &BTreeMap<String, CellState>,
 ) -> ResolvedSection {
 	if let Some((index, section)) = section_list
 		.iter()
 		.enumerate()
-		.find(|(_index, section)| section_match(section, facts))
+		.find(|(_index, section)| section_match(section, facts, cell_state_map))
 	{
 		return ResolvedSection {
 			name: section.name.clone(),
@@ -83,22 +104,32 @@ pub(crate) fn resolve_section(
 	}
 }
 
-pub(crate) fn section_match(section: &SectionConfig, facts: &BTreeMap<String, String>) -> bool {
+pub(crate) fn section_match(
+	section: &SectionConfig,
+	facts: &BTreeMap<String, String>,
+	cell_state_map: &BTreeMap<String, CellState>,
+) -> bool {
 	section.when.is_empty()
 		|| section
 			.when
 			.iter()
-			.any(|condition| condition_match(condition, facts))
+			.any(|condition| condition_match(condition, facts, cell_state_map))
 }
 
 fn condition_match(
 	condition: &BTreeMap<String, WhenValue>,
 	facts: &BTreeMap<String, String>,
+	cell_state_map: &BTreeMap<String, CellState>,
 ) -> bool {
 	condition.iter().all(|(key, expected)| {
-		facts
+		cell_state_map
 			.get(key)
-			.is_some_and(|actual| when_value_matches(actual, expected))
+			.copied()
+			.unwrap_or_default()
+			.is_matchable()
+			&& facts
+				.get(key)
+				.is_some_and(|actual| when_value_matches(actual, expected))
 	})
 }
 

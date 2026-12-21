@@ -37,6 +37,9 @@ fn make_row(repo: &str, folder: &str, facts: &[(&str, &str)]) -> Row {
 		default_branch: String::from("main"),
 		plan_present: true,
 		fact_map,
+		cell_state_map: BTreeMap::new(),
+		remote_map: BTreeMap::new(),
+		detail_list: Vec::new(),
 	}
 }
 

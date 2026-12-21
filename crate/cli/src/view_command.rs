@@ -1,4 +1,7 @@
-use ui::{Ansi, Markup, Plain, Serializer, StyledLine};
+use std::cell::Cell;
+use std::io;
+
+use ui::{Ansi, LiveBoard, Markup, Plain, Serializer, StyledLine};
 use view::{Action, Board, SessionEntry};
 
 use crate::command::ViewArgs;
@@ -17,10 +20,59 @@ pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliE
 		return Ok(());
 	};
 	let entry_list = session_entry_list(session);
-	let board = Board::load(&list, root, &entry_list, session.git)
+	let mut board = Board::load(&list, root, &entry_list)
 		.map_err(|error| CliError::io(format!("cannot build the view: {error}")))?;
+	let size = session.stdio.terminal().size;
+	let first_frame = view::render(&board, session.now_second);
+	let live_candidate = session.mode.live
+		&& !session.mode.markup
+		&& size.is_none_or(|known| first_frame.len() <= usize::from(known.rows));
+	let mut live = LiveBoard::new();
+	if live_candidate {
+		live.draw(session.stdio, session.mode, &first_frame, size)
+			.map_err(|error| live_error(&error))?;
+	}
+	let overflow = Cell::new(false);
+	let mut write_error = None;
+	{
+		let mode = session.mode;
+		let now_second = session.now_second;
+		let slow = session.slow;
+		let stdio = &mut *session.stdio;
+		view::fetch_slow(&list, root, &mut board, slow, &mut |board| {
+			if !live_candidate || overflow.get() || write_error.is_some() {
+				return;
+			}
+			let frame = view::render(board, now_second);
+			if size.is_some_and(|known| frame.len() > usize::from(known.rows)) {
+				overflow.set(true);
+				return;
+			}
+			if let Err(error) = live.draw(stdio, mode, &frame, size) {
+				write_error = Some(error);
+			}
+		});
+	}
+	if let Some(error) = write_error {
+		return Err(live_error(&error));
+	}
+	if live_candidate {
+		if overflow.get() {
+			live.erase(session.stdio)
+				.map_err(|error| live_error(&error))?;
+			print_board(session, &board)?;
+		} else {
+			let final_frame = view::render(&board, session.now_second);
+			live.draw(session.stdio, session.mode, &final_frame, size)
+				.map_err(|error| live_error(&error))?;
+			live.finish(session.stdio)
+				.map_err(|error| live_error(&error))?;
+		}
+	} else {
+		print_board(session, &board)?;
+	}
 	if !args.pick {
-		return print_board(session, &board);
+		return Ok(());
 	}
 	let action_list = board.actions();
 	if action_list.is_empty() {
@@ -90,6 +142,10 @@ fn session_entry_list(session: &Session<'_>) -> Vec<SessionEntry> {
 		.into_iter()
 		.map(|(id, record)| SessionEntry { id, record })
 		.collect()
+}
+
+fn live_error(error: &io::Error) -> CliError {
+	CliError::io(format!("cannot write: {error}"))
 }
 
 fn print_board(session: &mut Session<'_>, board: &Board) -> Result<(), CliError> {
