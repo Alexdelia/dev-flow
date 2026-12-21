@@ -152,12 +152,8 @@ fn apply_upstream(
 	let configured_result =
 		need_upstream.then(|| upstream_configured(git, directory, row, timeout));
 	let present_result = upstream_present(git, directory, timeout);
-	let hard_failure = configured_result
-		.as_ref()
-		.and_then(|result| result.as_ref().err())
-		.is_some_and(is_hard_failure)
-		|| present_result.as_ref().err().is_some_and(is_hard_failure);
-	if hard_failure {
+	let failed = configured_result.as_ref().is_some_and(Result::is_err) || present_result.is_err();
+	if failed {
 		for key in ["git.upstream", "git.unpushed", "git.unpulled"] {
 			let wanted = match key {
 				"git.upstream" => need_upstream,
@@ -224,11 +220,16 @@ fn run(
 	checkout::step(git, &GitStep::bounded(directory, name, argument, timeout))
 }
 
-fn is_hard_failure(error: &GitError) -> bool {
-	match error {
-		GitError::Spawn(_) => true,
-		GitError::Failed { stderr, .. } => stderr.trim_start().starts_with("timed out after "),
-	}
+fn is_missing_upstream(error: &GitError) -> bool {
+	let GitError::Failed { stderr, .. } = error else {
+		return false;
+	};
+	let stderr = stderr.trim();
+	stderr.is_empty()
+		|| stderr.contains("no upstream configured")
+		|| stderr.contains("does not point to a branch")
+		|| stderr.contains("not stored as a remote-tracking branch")
+		|| stderr.contains("no such branch")
 }
 
 fn upstream_configured(
@@ -239,24 +240,25 @@ fn upstream_configured(
 ) -> Result<bool, GitError> {
 	let key = format!("branch.{}.merge", row.branch);
 	let argument = ["config", "--get", key.as_str()];
-	let output = run(git, directory, "config", &argument, timeout)?;
-	Ok(!output.stdout.trim().is_empty())
+	match run(git, directory, "config", &argument, timeout) {
+		Ok(output) => Ok(!output.stdout.trim().is_empty()),
+		Err(error) if is_missing_upstream(&error) => Ok(false),
+		Err(error) => Err(error),
+	}
 }
 
 fn upstream_present(git: &dyn Git, directory: &Path, timeout: Duration) -> Result<bool, GitError> {
-	let output = run(
-		git,
-		directory,
+	let argument = [
 		"rev-parse",
-		&[
-			"rev-parse",
-			"--abbrev-ref",
-			"--symbolic-full-name",
-			"@{upstream}",
-		],
-		timeout,
-	)?;
-	Ok(!output.stdout.trim().is_empty())
+		"--abbrev-ref",
+		"--symbolic-full-name",
+		"@{upstream}",
+	];
+	match run(git, directory, "rev-parse", &argument, timeout) {
+		Ok(output) => Ok(!output.stdout.trim().is_empty()),
+		Err(error) if is_missing_upstream(&error) => Ok(false),
+		Err(error) => Err(error),
+	}
 }
 
 fn rev_list_count(

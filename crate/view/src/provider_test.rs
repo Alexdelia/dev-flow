@@ -47,6 +47,43 @@ fn field_error_is_recorded_per_field() {
 }
 
 #[test]
+fn empty_null_or_non_string_error_does_not_fail_the_field() {
+	let field_map = field_reply(
+		r##"{"version":1,"field":{"ci":{"error":"","text":"ok"},"pr":{"error":null,"state":"open","text":"#1"},"qa":{"error":3,"text":"green"}}}"##,
+	);
+	assert_eq!(
+		field_map.get("ci"),
+		Some(&Ok(RemoteField {
+			state: String::from("ok"),
+			text: String::from("ok"),
+			tone: None,
+		}))
+	);
+	assert_eq!(
+		field_map.get("pr"),
+		Some(&Ok(RemoteField {
+			state: String::from("open"),
+			text: String::from("#1"),
+			tone: None,
+		}))
+	);
+	assert_eq!(
+		field_map.get("qa"),
+		Some(&Ok(RemoteField {
+			state: String::from("green"),
+			text: String::from("green"),
+			tone: None,
+		}))
+	);
+}
+
+#[test]
+fn field_error_uses_first_non_empty_line() {
+	let field_map = field_reply(r#"{"version":1,"field":{"ci":{"error":"\n  boom  \nmore"}}}"#);
+	assert_eq!(field_map.get("ci"), Some(&Err(String::from("boom"))));
+}
+
+#[test]
 fn unknown_keys_are_ignored() {
 	let field_map = field_reply(
 		r#"{"version":1,"extra":true,"field":{"ci":{"state":"ok","text":"ok","more":1}}}"#,

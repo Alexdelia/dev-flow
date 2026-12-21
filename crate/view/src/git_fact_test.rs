@@ -53,7 +53,7 @@ pub(crate) fn passed(stdout: &str) -> GitOutput {
 	}
 }
 
-fn failed(stderr: &str) -> GitOutput {
+pub(crate) fn failed(stderr: &str) -> GitOutput {
 	GitOutput {
 		passed: false,
 		stdout: String::new(),

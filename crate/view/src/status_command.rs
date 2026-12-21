@@ -29,3 +29,12 @@ pub(crate) fn first_line(text: &str) -> String {
 		.unwrap_or("")
 		.to_owned()
 }
+
+pub(crate) fn detail_line(text: &str, fallback: &str) -> String {
+	let line = first_line(text);
+	if line.is_empty() {
+		fallback.to_owned()
+	} else {
+		line
+	}
+}

@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use repo_list::SectionTone;
 use serde_json::Value;
 
+use crate::status_command::first_line;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RemoteField {
 	pub(crate) state: String,
@@ -50,11 +52,11 @@ pub(crate) fn parse_provider(stdout: &str) -> ProviderReply {
 }
 
 fn parse_field(key: &str, entry: &serde_json::Map<String, Value>) -> Result<ParsedField, String> {
-	if let Some(error) = entry.get("error") {
-		let Some(error) = error.as_str() else {
-			return Err(format!("provider field {key} error is not a string"));
-		};
-		return Ok(ParsedField::Error(first_line(error)));
+	if let Some(error) = entry.get("error").and_then(Value::as_str) {
+		let error = first_line(error);
+		if !error.is_empty() {
+			return Ok(ParsedField::Error(error));
+		}
 	}
 	let state = string_entry(entry, "state", key)?;
 	let text = string_entry(entry, "text", key)?;
@@ -101,8 +103,4 @@ fn tone_entry(
 		other => return Err(format!("provider field {key} has unknown tone {other}")),
 	};
 	Ok(Some(tone))
-}
-
-fn first_line(text: &str) -> String {
-	text.lines().next().unwrap_or("").trim().to_owned()
 }

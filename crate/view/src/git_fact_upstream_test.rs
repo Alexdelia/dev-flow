@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use checkout::GitOutput;
 use repo_list::Layout;
 
-use crate::git_fact_test::{FakeGit, git_facts, passed, row};
+use crate::git_fact_test::{FakeGit, failed, git_facts, passed, row};
 
 #[test]
 fn gone_and_missing_upstream_do_not_run_rev_list() {
@@ -60,4 +60,38 @@ fn gone_and_missing_upstream_do_not_run_rev_list() {
 	);
 	assert!(none_facts.failed_key_set.is_empty());
 	assert_eq!(none.call_list.borrow().len(), 2);
+}
+
+#[test]
+fn failed_upstream_commands_mark_keys_failed() {
+	let directory = PathBuf::from("/work/feature-x");
+	let needed: BTreeSet<String> = ["git.upstream", "git.unpushed", "git.unpulled"]
+		.into_iter()
+		.map(str::to_owned)
+		.collect();
+	let git = FakeGit::new(vec![
+		(
+			vec!["config", "--get", "branch.feature/x.merge"],
+			failed("fatal: not a git repository"),
+		),
+		(
+			vec![
+				"rev-parse",
+				"--abbrev-ref",
+				"--symbolic-full-name",
+				"@{upstream}",
+			],
+			failed("fatal: not a git repository"),
+		),
+	]);
+	let facts = git_facts(&row(Some(Layout::Bare), Some(&directory)), &git, &needed);
+	assert!(facts.value_map.is_empty());
+	assert_eq!(
+		facts.failed_key_set,
+		BTreeSet::from([
+			String::from("git.unpulled"),
+			String::from("git.unpushed"),
+			String::from("git.upstream"),
+		])
+	);
 }

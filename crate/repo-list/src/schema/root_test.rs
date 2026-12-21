@@ -50,7 +50,7 @@ fn root_view_fields_default_when_absent() {
 }
 
 #[test]
-fn fetch_parallel_parses() {
+fn fetch_parallel_defaults_and_parses() {
 	let text = r#"{
 		"version": 1,
 		"root": [{"name": "p", "path": "/home/alex/p", "state_root": null, "fetch_parallel": 2}],

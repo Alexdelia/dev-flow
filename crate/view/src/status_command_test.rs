@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::row::Row;
-use crate::status_command::{expand_command, first_line};
+use crate::status_command::{detail_line, expand_command, first_line};
 
 fn row(directory: Option<&str>) -> Row {
 	Row {
@@ -80,4 +80,9 @@ fn first_line_trims_and_skips_empty_lines() {
 	assert_eq!(first_line("\n  first line  \nsecond\n"), "first line");
 	assert_eq!(first_line("single"), "single");
 	assert_eq!(first_line(" \n\t\n"), "");
+	assert_eq!(
+		detail_line("\n  first line  \nsecond\n", "fallback"),
+		"first line"
+	);
+	assert_eq!(detail_line(" \n\t\n", "fallback"), "fallback");
 }

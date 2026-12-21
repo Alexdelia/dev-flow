@@ -14,7 +14,7 @@ use crate::git_fact;
 use crate::job::{SlowJob, SlowUpdate, fetch_dependency, job_list};
 use crate::row::Row;
 use crate::slow_runner::SlowRunner;
-use crate::status_command::{expand_command, first_line};
+use crate::status_command::{detail_line, expand_command};
 
 enum WorkJob {
 	Fetch {
@@ -131,8 +131,8 @@ fn build_work_job(
 			let directory = board
 				.row_list
 				.iter()
-				.find(|row| row.repo == *repo)
-				.and_then(|row| row.directory.clone());
+				.filter(|row| row.repo == *repo)
+				.find_map(|row| row.directory.clone());
 			Some(WorkJob::Fetch {
 				repo: repo.clone(),
 				directory,
@@ -221,14 +221,5 @@ fn run_job(work_job: WorkJob, slow: &dyn SlowRunner) -> SlowUpdate {
 			row_index,
 			result: slow.run_status(&argv, &directory, timeout_second),
 		},
-	}
-}
-
-fn detail_line(text: &str, fallback: &str) -> String {
-	let line = first_line(text);
-	if line.is_empty() {
-		fallback.to_owned()
-	} else {
-		line
 	}
 }

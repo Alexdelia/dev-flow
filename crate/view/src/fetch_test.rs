@@ -1,17 +1,50 @@
+use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::Duration;
 
 use checkout::{Git, GitOutput, GitStep};
+use repo_list::Layout;
 
+use crate::board::Board;
 use crate::cell_state::CellState;
 use crate::fetch::fetch_slow;
 use crate::fetch_script_test::{
 	ScriptSlow, first_frame, git_failed, git_passed, list_with, run_fetch, status_ok,
 };
+use crate::row::Row;
 use crate::slow_runner::{SlowRunner, StatusOutput};
 use crate::test_support::Workspace;
+
+fn row_with_directory(directory: Option<&str>) -> Row {
+	Row {
+		repo: String::from("dev"),
+		folder: String::from("feature-x"),
+		branch: String::from("feature/x"),
+		goal: String::from("none"),
+		goal_name: None,
+		status: None,
+		task: None,
+		wait: None,
+		updated: None,
+		next: None,
+		question_count: 0,
+		usage: None,
+		sessions: Vec::new(),
+		stalled: true,
+		directory: directory.map(PathBuf::from),
+		state_folder: None,
+		state_root: None,
+		layout: Some(Layout::Bare),
+		default_branch: String::from("main"),
+		plan_present: false,
+		fact_map: BTreeMap::new(),
+		cell_state_map: BTreeMap::new(),
+		remote_map: BTreeMap::new(),
+		detail_list: Vec::new(),
+	}
+}
 
 #[test]
 fn first_frame_has_all_slow_cells_fetching() {
@@ -34,7 +67,7 @@ fn first_frame_has_all_slow_cells_fetching() {
 	}
 	assert!(!row.fact_map.contains_key("git.dirty"));
 	assert!(row.remote_map.is_empty());
-	assert_eq!(row.detail_list.len(), 0);
+	assert_eq!(row.detail_list, Vec::<String>::new());
 }
 
 #[test]
@@ -65,6 +98,35 @@ fn fetch_runs_once_before_repo_git_jobs() {
 	let row = &board.rows()[0];
 	assert_eq!(row.fact_map.get("git.dirty").map(String::as_str), Some("2"));
 	assert_eq!(row.cell_state_map.get("git.dirty"), Some(&CellState::Fresh));
+}
+
+#[test]
+fn fetch_uses_first_row_with_a_directory() {
+	let workspace = Workspace::new();
+	let list = list_with(
+		&workspace,
+		&["git.dirty"],
+		r#"{"dev":{"layout":"bare","fetch":true}}"#,
+	);
+	let mut board = Board {
+		row_list: vec![
+			row_with_directory(None),
+			row_with_directory(Some("/work/feature-x")),
+		],
+		waiting_list: Vec::new(),
+		action_list: Vec::new(),
+		proposal_count: 0,
+		section_list: Vec::new(),
+		column_list: Vec::new(),
+	};
+	let slow = ScriptSlow::new(vec![Ok(git_passed("")), Ok(git_passed(""))], Vec::new());
+	run_fetch(&list, &mut board, &slow);
+	assert_eq!(
+		slow.call_order(),
+		["git fetch --prune origin", "git status --porcelain"]
+	);
+	assert_eq!(slow.git_call_list()[0].1, PathBuf::from("/work/feature-x"));
+	assert_eq!(board.row_list[0].detail_list, Vec::<String>::new());
 }
 
 #[test]

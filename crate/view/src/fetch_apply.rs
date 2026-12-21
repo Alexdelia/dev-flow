@@ -8,7 +8,7 @@ use crate::job::{SlowJob, SlowUpdate};
 use crate::provider::{ProviderReply, parse_provider};
 use crate::row::Row;
 use crate::slow_runner::StatusOutput;
-use crate::status_command::first_line;
+use crate::status_command::{detail_line, first_line};
 
 pub(crate) fn mark_missing_jobs_fresh(
 	board: &mut Board,
@@ -89,8 +89,6 @@ fn apply_git(row: &mut Row, facts: &GitFacts, git_key_set: &BTreeSet<String>) {
 	for key in &facts.failed_key_set {
 		let _ = row.fact_map.remove(key);
 	}
-	row.cell_state_map
-		.retain(|key, state| *state != CellState::Fetching || !key.starts_with("git."));
 }
 
 fn apply_status(
@@ -143,13 +141,4 @@ fn fail_remote(row: &mut Row, remote_key_set: &BTreeSet<String>, detail: &str) {
 		let _ = row.cell_state_map.insert(key.clone(), CellState::Failed);
 	}
 	row.detail_list.push(detail.to_owned());
-}
-
-fn detail_line(text: &str, fallback: &str) -> String {
-	let line = first_line(text);
-	if line.is_empty() {
-		fallback.to_owned()
-	} else {
-		line
-	}
 }
