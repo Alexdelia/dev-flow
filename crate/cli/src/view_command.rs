@@ -17,7 +17,7 @@ pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliE
 		return Ok(());
 	};
 	let entry_list = session_entry_list(session);
-	let board = Board::load(&list, root, &entry_list, session.git)
+	let board = Board::load(&list, root, &entry_list)
 		.map_err(|error| CliError::io(format!("cannot build the view: {error}")))?;
 	if !args.pick {
 		return print_board(session, &board);

@@ -3,7 +3,7 @@ use std::fs;
 use repo_list::RepoList;
 use session::SessionStatus;
 
-use crate::test_support::{NoopGit, Workspace, board_for, load_board, session, write_progress};
+use crate::test_support::{FakeSlow, Workspace, board_for, load_board, session, write_progress};
 
 #[test]
 fn owning_state_root_controls_usage_and_names() {
@@ -102,8 +102,8 @@ fn worktree_plan_source_reads_progress_file() {
 	.expect("progress");
 	fs::write(worktree.join("feature-x-QUESTION.md"), "answer:\n").expect("question");
 	let list = worktree_plan_list(&workspace);
-	let git = NoopGit::new();
-	let board = load_board(&list, "dev", &[], &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "dev", &[], &slow);
 	assert_eq!(board.rows().len(), 1);
 	let row = &board.rows()[0];
 	assert_eq!(row.folder, "feature-x");
@@ -126,8 +126,8 @@ fn missing_worktree_progress_is_no_plan_data() {
 	let workspace = Workspace::new();
 	let _fixture = workspace.bare_repo("work", &["main", "feature/x"]);
 	let list = worktree_plan_list(&workspace);
-	let git = NoopGit::new();
-	let board = load_board(&list, "dev", &[], &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "dev", &[], &slow);
 	assert_eq!(board.rows().len(), 1);
 	let row = &board.rows()[0];
 	assert!(!row.plan_present);
@@ -150,8 +150,8 @@ fn missing_question_file_has_zero_questions() {
 	)
 	.expect("progress");
 	let list = worktree_plan_list(&workspace);
-	let git = NoopGit::new();
-	let board = load_board(&list, "dev", &[], &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "dev", &[], &slow);
 	assert_eq!(board.rows().len(), 1);
 	let row = &board.rows()[0];
 	assert!(row.plan_present);
@@ -188,13 +188,13 @@ fn waiting_session_of_another_root_is_hidden() {
 		Some("other/other"),
 	)];
 	let list = two_root_list(&workspace);
-	let git = NoopGit::new();
-	let board = load_board(&list, "p", &sessions, &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "p", &sessions, &slow);
 	assert_eq!(board.rows(), []);
 	assert_eq!(board.waiting_list.as_slice(), []);
 	assert_eq!(board.action_list.as_slice(), []);
 
-	let unused = load_board(&list, "unused", &sessions, &git);
+	let unused = load_board(&list, "unused", &sessions, &slow);
 	assert_eq!(unused.rows().len(), 1);
 	assert_eq!(unused.rows()[0].sessions.len(), 1);
 	assert_eq!(unused.waiting_list.as_slice(), []);
@@ -207,11 +207,11 @@ fn footer_waiting_session_shows_on_every_board() {
 	fs::create_dir_all(&elsewhere).expect("elsewhere");
 	let sessions = vec![session("s-free", SessionStatus::Waiting, &elsewhere, None)];
 	let list = two_root_list(&workspace);
-	let git = NoopGit::new();
-	let board = load_board(&list, "p", &sessions, &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "p", &sessions, &slow);
 	assert_eq!(board.waiting_list.len(), 1);
 	assert_eq!(board.waiting_list[0].id, "s-free");
-	let other = load_board(&list, "unused", &sessions, &git);
+	let other = load_board(&list, "unused", &sessions, &slow);
 	assert_eq!(other.waiting_list.len(), 1);
 	assert_eq!(other.waiting_list[0].id, "s-free");
 }

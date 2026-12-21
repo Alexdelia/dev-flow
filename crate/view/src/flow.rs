@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use repo_list::{RootConfig, SectionConfig, SectionTone as ConfigTone, WhenValue};
 
@@ -11,6 +11,25 @@ pub(crate) fn section_list(root: &RootConfig) -> Vec<SectionConfig> {
 
 pub(crate) fn column_list(root: &RootConfig) -> Vec<String> {
 	root.column.clone().unwrap_or_else(default_column_list)
+}
+
+pub(crate) fn remote_key_set(root: &RootConfig) -> BTreeSet<String> {
+	let mut remote = BTreeSet::new();
+	for column in column_list(root) {
+		if column.starts_with("remote.") {
+			let _ = remote.insert(column);
+		}
+	}
+	for section in section_list(root) {
+		for condition in section.when {
+			for key in condition.keys() {
+				if key.starts_with("remote.") {
+					let _ = remote.insert(key.clone());
+				}
+			}
+		}
+	}
+	remote
 }
 
 pub(crate) fn default_column_list() -> Vec<String> {

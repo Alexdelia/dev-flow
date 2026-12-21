@@ -1,7 +1,8 @@
-use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use checkout::{Git, GitOutput, GitStep};
 use repo_list::RepoList;
@@ -9,7 +10,9 @@ use session::{SessionRecord, SessionStatus};
 use tempfile::TempDir;
 
 use crate::board::{Board, SessionEntry};
+use crate::fetch::fetch_slow;
 use crate::root::{root_named, roots};
+use crate::slow_runner::{SlowRunner, StatusOutput};
 
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -133,26 +136,57 @@ pub(crate) fn session(
 	}
 }
 
-pub(crate) struct NoopGit {
-	pub(crate) call_list: RefCell<Vec<Vec<String>>>,
+pub(crate) struct FakeSlow {
+	pub(crate) git_call_list: Mutex<Vec<Vec<String>>>,
+	pub(crate) status_call_list: Mutex<Vec<(Vec<String>, String, u64)>>,
+	git_output_list: Mutex<VecDeque<GitOutput>>,
+	status_output_list: Mutex<VecDeque<io::Result<StatusOutput>>>,
 }
 
-impl NoopGit {
-	pub(crate) fn new() -> Self {
+impl Default for FakeSlow {
+	fn default() -> Self {
 		Self {
-			call_list: RefCell::new(Vec::new()),
+			git_call_list: Mutex::new(Vec::new()),
+			status_call_list: Mutex::new(Vec::new()),
+			git_output_list: Mutex::new(VecDeque::new()),
+			status_output_list: Mutex::new(VecDeque::new()),
 		}
 	}
 }
 
-impl Git for NoopGit {
+impl Git for FakeSlow {
 	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
-		self.call_list.borrow_mut().push(step.argument.clone());
-		Ok(GitOutput {
-			passed: false,
-			stdout: String::new(),
-			stderr: String::new(),
-		})
+		self.git_call_list
+			.lock()
+			.expect("lock")
+			.push(step.argument.clone());
+		let output = self
+			.git_output_list
+			.lock()
+			.expect("lock")
+			.pop_front()
+			.unwrap_or_default();
+		Ok(output)
+	}
+}
+
+impl SlowRunner for FakeSlow {
+	fn run_status(
+		&self,
+		argv: &[String],
+		cwd: &Path,
+		timeout_second: u64,
+	) -> io::Result<StatusOutput> {
+		self.status_call_list.lock().expect("lock").push((
+			argv.to_vec(),
+			cwd.display().to_string(),
+			timeout_second,
+		));
+		let output = self.status_output_list.lock().expect("lock").pop_front();
+		match output {
+			Some(output) => output,
+			None => Ok(StatusOutput::default()),
+		}
 	}
 }
 
@@ -160,11 +194,13 @@ pub(crate) fn load_board(
 	list: &RepoList,
 	root_name: &str,
 	sessions: &[SessionEntry],
-	git: &dyn Git,
+	slow: &dyn SlowRunner,
 ) -> Board {
 	let offered = roots(list);
 	let root = root_named(&offered, root_name).expect("root");
-	Board::load(list, root, sessions, git).expect("board")
+	let mut board = Board::load(list, root, sessions).expect("board");
+	fetch_slow(list, root, &mut board, slow, &mut |_board| {});
+	board
 }
 
 pub(crate) fn board_for(
@@ -173,6 +209,6 @@ pub(crate) fn board_for(
 	sessions: &[SessionEntry],
 ) -> Board {
 	let list = workspace.list();
-	let git = NoopGit::new();
-	load_board(&list, root_name, sessions, &git)
+	let slow = FakeSlow::default();
+	load_board(&list, root_name, sessions, &slow)
 }

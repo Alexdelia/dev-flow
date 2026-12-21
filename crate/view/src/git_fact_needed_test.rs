@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use repo_list::{RepoList, RootConfig};
 
 use crate::git_fact::needed_key_set;
-use crate::test_support::{NoopGit, Workspace, load_board};
+use crate::test_support::{FakeSlow, Workspace, load_board};
 
 #[test]
 fn needed_keys_come_from_columns_and_section_conditions() {
@@ -28,18 +28,18 @@ fn default_root_board_makes_zero_git_calls() {
 	let workspace = Workspace::new();
 	let _fixture = workspace.bare_repo("dev", &["main", "feature/x"]);
 	let list = workspace.list();
-	let git = NoopGit::new();
-	let board = load_board(&list, "p", &[], &git);
+	let slow = FakeSlow::default();
+	let board = load_board(&list, "p", &[], &slow);
 	assert_eq!(board.rows().len(), 1);
-	assert!(git.call_list.borrow().is_empty());
+	assert!(slow.git_call_list.lock().expect("lock").is_empty());
 
 	let text = format!(
 		r#"{{"version":1,"root":[{{"name":"dev","path":"{}","state_root":null,"column":["git.dirty"]}}],"repo":{{"dev":{{"layout":"bare"}}}}}}"#,
 		workspace.p_root.display()
 	);
 	let list = RepoList::parse(&text).expect("list");
-	let git = NoopGit::new();
-	let column_board = load_board(&list, "dev", &[], &git);
+	let slow = FakeSlow::default();
+	let column_board = load_board(&list, "dev", &[], &slow);
 	assert_eq!(column_board.rows().len(), 1);
-	assert_eq!(git.call_list.borrow().len(), 1);
+	assert_eq!(slow.git_call_list.lock().expect("lock").len(), 1);
 }

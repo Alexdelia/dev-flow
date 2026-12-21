@@ -2,14 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::time::Duration;
 
-use checkout::Git;
 use repo_list::{RepoList, RootConfig};
 use session::SessionRecord;
 
 use crate::any_root::row_key_set;
 use crate::associate::{Resolved, action_list, resolve_cwd};
+use crate::cell_state::CellState;
 use crate::fact::fact_map;
 use crate::flow;
 use crate::frontmatter::goal_names;
@@ -50,7 +49,6 @@ impl Board {
 		list: &RepoList,
 		root: &RootConfig,
 		session_list: &[SessionEntry],
-		git: &dyn Git,
 	) -> io::Result<Self> {
 		let state_root_list: BTreeSet<PathBuf> = root.state_root.iter().cloned().collect();
 		let usage_by_root: BTreeMap<PathBuf, BTreeMap<String, String>> = state_root_list
@@ -109,13 +107,20 @@ impl Board {
 				}
 			}
 		}
-		let git_key_set = git_fact::needed_key_set(root);
+		let slow_key_set: BTreeSet<String> = git_fact::needed_key_set(root)
+			.union(&flow::remote_key_set(root))
+			.cloned()
+			.collect();
 		for row in &mut row_list {
 			row.sessions.sort_by(|left, right| left.id.cmp(&right.id));
 			row.stalled = row.sessions.is_empty();
 			row.fact_map = fact_map(row);
-			let git_facts = git_fact::row_facts(row, git, &git_key_set, Duration::from_secs(20));
-			row.fact_map.extend(git_facts.value_map);
+			row.cell_state_map = slow_key_set
+				.iter()
+				.map(|key| (key.clone(), CellState::Fetching))
+				.collect();
+			row.remote_map.clear();
+			row.detail_list.clear();
 		}
 		row_list.sort_by(Row::compare_rows);
 		let other_associated: Vec<bool> = any_associated
