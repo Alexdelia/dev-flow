@@ -57,6 +57,14 @@ fn process_slow_status_returns_stdout_and_stderr() {
 	let output = slow.run_status(&argv, Path::new("/"), 5).expect("status");
 	assert_eq!(output.stdout, "out\n");
 	assert_eq!(output.stderr, "err");
+
+	let argv = vec![
+		String::from("/bin/sh"),
+		String::from("-c"),
+		String::from("echo one >&2; echo two >&2; echo three >&2; echo four >&2"),
+	];
+	let output = slow.run_status(&argv, Path::new("/"), 5).expect("status");
+	assert_eq!(output.stderr, "one");
 }
 
 #[test]

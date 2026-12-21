@@ -8,7 +8,7 @@ use checkout::GitStep;
 use repo_list::{RepoList, RootConfig};
 
 use crate::board::Board;
-use crate::fetch_apply::{apply_update, mark_missing_jobs_fresh};
+use crate::fetch_apply::{apply_update, mark_missing_jobs_fresh, reset_slow};
 use crate::flow;
 use crate::git_fact;
 use crate::job::{SlowJob, SlowUpdate, fetch_dependency, job_list};
@@ -46,6 +46,7 @@ pub fn fetch_slow(
 	let job_list_value = job_list(list, root, board);
 	let git_key_set = git_fact::needed_key_set(root);
 	let remote_key_set = flow::remote_key_set(root);
+	reset_slow(board, &git_key_set, &remote_key_set);
 	mark_missing_jobs_fresh(board, &job_list_value, &git_key_set, &remote_key_set);
 	let mut work_list = Vec::new();
 	for job in &job_list_value {

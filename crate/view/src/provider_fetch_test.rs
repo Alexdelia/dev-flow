@@ -123,6 +123,42 @@ fn provider_timeout_marks_failed() {
 }
 
 #[test]
+fn rerunning_fetch_replaces_previous_provider_facts() {
+	let workspace = Workspace::new();
+	let _fixture = workspace.bare_repo("dev", &["main", "feature/x"]);
+	let list = list_with(
+		&workspace,
+		&["remote.ci"],
+		r#"{"dev":{"layout":"bare","status_command":["provider"]}}"#,
+	);
+	let mut board = first_frame(&list);
+	let first = ScriptSlow::new(
+		Vec::new(),
+		vec![Ok(status_ok(
+			r#"{"version":1,"field":{"ci":{"state":"ok","text":"green"}}}"#,
+			"",
+		))],
+	);
+	run_fetch(&list, &mut board, &first);
+	let second = ScriptSlow::new(
+		Vec::new(),
+		vec![Ok(status_ok(r#"{"version":1,"field":{}}"#, ""))],
+	);
+	run_fetch(&list, &mut board, &second);
+	let row = &board.rows()[0];
+	assert_eq!(row.cell_state_map.get("remote.ci"), Some(&CellState::Fresh));
+	assert!(!row.fact_map.contains_key("remote.ci"));
+	assert!(!row.remote_map.contains_key("ci"));
+	assert_eq!(row.detail_list, Vec::<String>::new());
+	let text = plain_board(&board);
+	let row_line = text
+		.lines()
+		.find(|line| line.contains("dev/feature-x"))
+		.expect("row line");
+	assert!(row_line.trim_end().ends_with('-'), "{text}");
+}
+
+#[test]
 fn missing_declared_remote_prints_fresh_missing() {
 	let workspace = Workspace::new();
 	let _fixture = workspace.bare_repo("dev", &["main", "feature/x"]);

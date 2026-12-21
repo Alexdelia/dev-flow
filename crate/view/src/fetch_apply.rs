@@ -10,6 +10,23 @@ use crate::row::Row;
 use crate::slow_runner::StatusOutput;
 use crate::status_command::{detail_line, first_line};
 
+pub(crate) fn reset_slow(
+	board: &mut Board,
+	git_key_set: &BTreeSet<String>,
+	remote_key_set: &BTreeSet<String>,
+) {
+	for row in &mut board.row_list {
+		row.detail_list.clear();
+		row.remote_map.clear();
+		row.fact_map
+			.retain(|key, _| !key.starts_with("git.") && !key.starts_with("remote."));
+		row.cell_state_map.clear();
+		for key in git_key_set.iter().chain(remote_key_set) {
+			let _ = row.cell_state_map.insert(key.clone(), CellState::Fetching);
+		}
+	}
+}
+
 pub(crate) fn mark_missing_jobs_fresh(
 	board: &mut Board,
 	job_list_value: &[SlowJob],

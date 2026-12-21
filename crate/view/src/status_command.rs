@@ -12,14 +12,34 @@ pub(crate) fn expand_command(template: &[String], row: &Row) -> Vec<String> {
 		.map_or_else(String::new, |path| path.display().to_string());
 	template
 		.iter()
-		.map(|argument| {
-			argument
-				.replace(BRANCH_PLACEHOLDER, &row.branch)
-				.replace(FOLDER_PLACEHOLDER, &row.folder)
-				.replace(REPO_PLACEHOLDER, &row.repo)
-				.replace(WORKTREE_PLACEHOLDER, &worktree)
-		})
+		.map(|argument| expand_argument(argument, row, &worktree))
 		.collect()
+}
+
+fn expand_argument(argument: &str, row: &Row, worktree: &str) -> String {
+	let mut output = String::with_capacity(argument.len());
+	let mut rest = argument;
+	while let Some(open) = rest.find('{') {
+		let (head, tail) = rest.split_at(open);
+		output.push_str(head);
+		let placeholder = [
+			(BRANCH_PLACEHOLDER, row.branch.as_str()),
+			(FOLDER_PLACEHOLDER, row.folder.as_str()),
+			(REPO_PLACEHOLDER, row.repo.as_str()),
+			(WORKTREE_PLACEHOLDER, worktree),
+		]
+		.into_iter()
+		.find(|(token, _)| tail.starts_with(token));
+		if let Some((token, value)) = placeholder {
+			output.push_str(value);
+			rest = &tail[token.len()..];
+		} else {
+			output.push('{');
+			rest = &tail[1..];
+		}
+	}
+	output.push_str(rest);
+	output
 }
 
 pub(crate) fn first_line(text: &str) -> String {

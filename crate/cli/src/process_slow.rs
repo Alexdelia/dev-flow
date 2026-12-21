@@ -57,7 +57,7 @@ impl Git for ProcessSlow<'_> {
 		Ok(GitOutput {
 			passed: ended.end.passed(),
 			stdout: ended.end.stdout,
-			stderr: ended.end.stderr_tail.join("\n"),
+			stderr: ended.end.stderr_first.unwrap_or_default(),
 		})
 	}
 }
@@ -84,7 +84,7 @@ impl SlowRunner for ProcessSlow<'_> {
 		}
 		Ok(StatusOutput {
 			stdout: ended.end.stdout,
-			stderr: ended.end.stderr_tail.join("\n"),
+			stderr: ended.end.stderr_first.unwrap_or_default(),
 		})
 	}
 }

@@ -73,6 +73,13 @@ fn expands_every_placeholder_and_leaves_literals_alone() {
 			"literal",
 		]
 	);
+	let mut placeholder_branch = row(Some("/work/feature-x"));
+	placeholder_branch.branch = String::from("feature/{repo}");
+	let nested = expand_command(
+		&[String::from("provider"), String::from("{branch}")],
+		&placeholder_branch,
+	);
+	assert_eq!(nested, ["provider", "feature/{repo}"]);
 }
 
 #[test]

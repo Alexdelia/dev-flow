@@ -54,7 +54,7 @@ fn slow_fields_parse() {
 		"version": 1,
 		"root": [],
 		"repo": {
-			"black-mamba": {
+			"sample": {
 				"layout": "bare",
 				"fetch": true,
 				"status_command": ["provider", "BRANCH", "FOLDER", "WORKTREE", "REPO"],
@@ -68,7 +68,7 @@ fn slow_fields_parse() {
 		.replace("WORKTREE", &placeholder("worktree"))
 		.replace("REPO", &placeholder("repo"));
 	let list = RepoList::parse(&text).expect("slow list");
-	let repo = list.repo("black-mamba").expect("black-mamba");
+	let repo = list.repo("sample").expect("sample");
 	assert!(repo.fetch);
 	assert_eq!(
 		repo.status_command,

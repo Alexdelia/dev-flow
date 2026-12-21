@@ -50,6 +50,7 @@ pub(crate) fn bounded_run(
 					&& let Some(pid) = pid
 				{
 					let _ = terminate(pid);
+					let _ = proc::kill_group(pid);
 				}
 				let end = end_future.await;
 				(end, expired)
