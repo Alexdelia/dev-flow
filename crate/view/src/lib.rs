@@ -9,6 +9,7 @@ mod fact;
 mod fact_test;
 mod flow;
 mod frontmatter;
+mod git_fact;
 mod leaf;
 mod render;
 mod root;
@@ -33,6 +34,8 @@ mod board_scope_test;
 mod board_test;
 #[cfg(test)]
 mod frontmatter_test;
+#[cfg(test)]
+mod git_fact_test;
 #[cfg(test)]
 mod render_test;
 #[cfg(test)]

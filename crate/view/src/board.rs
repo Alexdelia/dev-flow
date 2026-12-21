@@ -12,6 +12,7 @@ use crate::associate::{Resolved, action_list, resolve_cwd};
 use crate::fact::fact_map;
 use crate::flow;
 use crate::frontmatter::goal_names;
+use crate::git_fact;
 use crate::row::Row;
 use crate::scan::{apply_worktree_plan, folder_rows, worktree_rows};
 use crate::usage::{proposal_count, summary_map};
@@ -48,7 +49,7 @@ impl Board {
 		list: &RepoList,
 		root: &RootConfig,
 		session_list: &[SessionEntry],
-		_git: &dyn Git,
+		git: &dyn Git,
 	) -> io::Result<Self> {
 		let state_root_list: BTreeSet<PathBuf> = root.state_root.iter().cloned().collect();
 		let usage_by_root: BTreeMap<PathBuf, BTreeMap<String, String>> = state_root_list
@@ -107,10 +108,13 @@ impl Board {
 				}
 			}
 		}
+		let git_key_set = git_fact::needed_key_set(root);
 		for row in &mut row_list {
 			row.sessions.sort_by(|left, right| left.id.cmp(&right.id));
 			row.stalled = row.sessions.is_empty();
 			row.fact_map = fact_map(row);
+			let git_facts = git_fact::row_facts(row, git, &git_key_set);
+			row.fact_map.extend(git_facts);
 		}
 		row_list.sort_by(Row::compare_rows);
 		let other_associated: Vec<bool> = any_associated
