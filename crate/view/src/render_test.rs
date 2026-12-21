@@ -42,6 +42,9 @@ fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec
 		state_folder: (!spec.no_plan_data).then(|| PathBuf::from(format!("/state/{folder}"))),
 		state_root: None,
 		layout: None,
+		default_branch: String::from("main"),
+		plan_present: !spec.no_plan_data,
+		fact_map: std::collections::BTreeMap::new(),
 	}
 }
 
@@ -63,6 +66,8 @@ fn board(row_list: Vec<Row>, waiting_list: Vec<SessionEntry>, proposal_count: us
 		waiting_list,
 		action_list: Vec::new(),
 		proposal_count,
+		section_list: crate::flow::default_section_list(),
+		column_list: crate::flow::default_column_list(),
 	}
 }
 

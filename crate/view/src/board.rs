@@ -3,13 +3,17 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use repo_list::RepoList;
+use checkout::Git;
+use repo_list::{RepoList, RootConfig};
 use session::SessionRecord;
 
+use crate::any_root::row_key_set;
 use crate::associate::{Resolved, action_list, resolve_cwd};
+use crate::fact::fact_map;
+use crate::flow;
 use crate::frontmatter::goal_names;
 use crate::row::Row;
-use crate::scan::{folder_rows, worktree_rows};
+use crate::scan::{apply_worktree_plan, folder_rows, worktree_rows};
 use crate::usage::{proposal_count, summary_map};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,15 +39,18 @@ pub struct Board {
 	pub(crate) waiting_list: Vec<SessionEntry>,
 	pub(crate) action_list: Vec<Action>,
 	pub(crate) proposal_count: usize,
+	pub(crate) section_list: Vec<repo_list::SectionConfig>,
+	pub(crate) column_list: Vec<String>,
 }
 
 impl Board {
-	pub fn load(list: &RepoList, session_list: &[SessionEntry]) -> io::Result<Self> {
-		let state_root_list: BTreeSet<PathBuf> = list
-			.root
-			.iter()
-			.filter_map(|root| root.state_root.clone())
-			.collect();
+	pub fn load(
+		list: &RepoList,
+		root: &RootConfig,
+		session_list: &[SessionEntry],
+		_git: &dyn Git,
+	) -> io::Result<Self> {
+		let state_root_list: BTreeSet<PathBuf> = root.state_root.iter().cloned().collect();
 		let usage_by_root: BTreeMap<PathBuf, BTreeMap<String, String>> = state_root_list
 			.iter()
 			.map(|root| (root.clone(), summary_map(root)))
@@ -57,21 +64,37 @@ impl Board {
 			})
 			.collect();
 		let mut worktree_row_map = worktree_rows(list, &usage_by_root);
+		apply_worktree_plan(root, &mut worktree_row_map);
 		let folder_row_list = folder_rows(
 			list,
-			&state_root_list,
+			root,
 			&usage_by_root,
 			&names_by_root,
 			&mut worktree_row_map,
 		);
 		let mut row_list: Vec<Row> = worktree_row_map
 			.into_values()
+			.filter(|row| {
+				row.state_folder.is_some()
+					|| list
+						.root_for_repo(&row.repo)
+						.is_ok_and(|matched| matched.name == root.name)
+			})
 			.chain(folder_row_list)
 			.collect();
+		apply_goal_names(&mut row_list, root, &names_by_root);
 		let resolved_list: Vec<Option<Resolved>> = session_list
 			.iter()
 			.map(|entry| resolve_cwd(list, &entry.record.cwd))
 			.collect();
+		let any_root_keys = row_key_set(list);
+		let mut any_associated = vec![false; session_list.len()];
+		for (index, resolved) in resolved_list.iter().enumerate() {
+			if let Some(resolved) = resolved {
+				any_associated[index] =
+					any_root_keys.contains(&(resolved.repo.clone(), resolved.branch.clone()));
+			}
+		}
 		let mut associated = vec![false; session_list.len()];
 		for (index, (entry, resolved)) in session_list.iter().zip(&resolved_list).enumerate() {
 			let Some(resolved) = resolved else {
@@ -87,26 +110,37 @@ impl Board {
 		for row in &mut row_list {
 			row.sessions.sort_by(|left, right| left.id.cmp(&right.id));
 			row.stalled = row.sessions.is_empty();
+			row.fact_map = fact_map(row);
 		}
 		row_list.sort_by(Row::compare_rows);
-		let action_list = action_list(session_list, &resolved_list, &associated, &row_list);
-		let waiting_list: Vec<SessionEntry> = session_list
+		let other_associated: Vec<bool> = any_associated
 			.iter()
 			.zip(&associated)
+			.map(|(any, shown)| *any && !*shown)
+			.collect();
+		let action_list = action_list(
+			session_list,
+			&resolved_list,
+			&associated,
+			&other_associated,
+			&row_list,
+		);
+		let waiting_list: Vec<SessionEntry> = session_list
+			.iter()
+			.zip(&any_associated)
 			.filter(|(entry, is_associated)| {
 				entry.record.status == session::SessionStatus::Waiting && !**is_associated
 			})
 			.map(|(entry, _)| entry.clone())
 			.collect();
-		let proposal_count = state_root_list
-			.iter()
-			.map(|root| proposal_count(root))
-			.sum();
+		let proposal_count = root.state_root.as_deref().map_or(0, proposal_count);
 		Ok(Self {
 			row_list,
 			waiting_list,
 			action_list,
 			proposal_count,
+			section_list: flow::section_list(root),
+			column_list: flow::column_list(root),
 		})
 	}
 
@@ -118,5 +152,23 @@ impl Board {
 	#[must_use]
 	pub fn actions(&self) -> &[Action] {
 		&self.action_list
+	}
+}
+
+fn apply_goal_names(
+	row_list: &mut [Row],
+	root: &RootConfig,
+	names_by_root: &BTreeMap<PathBuf, BTreeMap<String, String>>,
+) {
+	let Some(state_root) = root.state_root.as_deref() else {
+		return;
+	};
+	let Some(names) = names_by_root.get(state_root) else {
+		return;
+	};
+	for row in row_list {
+		row.goal_name = (row.goal != "none")
+			.then(|| names.get(&row.goal).cloned())
+			.flatten();
 	}
 }

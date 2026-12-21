@@ -12,8 +12,12 @@ const EMPTY_PICK_MESSAGE: &str = "nothing waiting or stalled";
 
 pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	let list = repo_selection::loaded(session)?;
+	let root = view::roots(&list)
+		.into_iter()
+		.next()
+		.ok_or_else(|| CliError::usage("no dev-flow root exists"))?;
 	let entry_list = session_entry_list(session);
-	let board = Board::load(&list, &entry_list)
+	let board = Board::load(&list, root, &entry_list, session.git)
 		.map_err(|error| CliError::io(format!("cannot build the view: {error}")))?;
 	if !args.pick {
 		return print_board(session, &board);

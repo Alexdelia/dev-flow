@@ -22,7 +22,7 @@ fn state_root(sandbox: &Sandbox) -> PathBuf {
 fn list_with_state(sandbox: &Sandbox, repo_json: &str) {
 	let state = state_root(sandbox);
 	sandbox.write_list(&format!(
-		r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":"{}"}}],"repo":{repo_json}}}"#,
+		r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":"{}","default":true}}],"repo":{repo_json}}}"#,
 		sandbox.root.display(),
 		state.display()
 	));
@@ -514,7 +514,8 @@ fn action_labels_name_branch_and_cwd_with_activity_and_age() {
 			.into_iter()
 			.map(|(id, record)| view::SessionEntry { id, record })
 			.collect();
-	let board = view::Board::load(&list, &entries).expect("board");
+	let root = view::roots(&list)[0];
+	let board = view::Board::load(&list, root, &entries, &sandbox.git).expect("board");
 	let label = view_command::action_label(&board.actions()[0], NOW_SECOND);
 	assert!(label.contains("12345678"));
 	assert!(label.contains("feature/x"));

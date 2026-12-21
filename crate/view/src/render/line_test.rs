@@ -35,6 +35,9 @@ fn row() -> Row {
 		state_folder: Some(PathBuf::from("/state")),
 		state_root: None,
 		layout: None,
+		default_branch: String::from("main"),
+		plan_present: true,
+		fact_map: std::collections::BTreeMap::new(),
 	}
 }
 

@@ -40,6 +40,9 @@ fn row(state_folder: Option<&str>, wait: Option<&str>, status_list: &[SessionSta
 		state_folder: state_folder.map(PathBuf::from),
 		state_root: None,
 		layout: None,
+		default_branch: String::from("main"),
+		plan_present: state_folder.is_some(),
+		fact_map: std::collections::BTreeMap::new(),
 	}
 }
 

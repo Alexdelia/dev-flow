@@ -143,7 +143,7 @@ impl Sandbox {
 
 	pub(crate) fn list(&self, repo: &str, body: &str) {
 		self.write_list(&format!(
-			r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":null}}],"repo":{{"{repo}":{body}}}}}"#,
+			r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":null,"default":true}}],"repo":{{"{repo}":{body}}}}}"#,
 			self.root.display()
 		));
 	}

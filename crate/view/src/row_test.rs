@@ -23,6 +23,9 @@ fn row(id_folder: &str, goal: &str, wait: Option<&str>, updated: Option<&str>) -
 		state_folder: Some(PathBuf::from("/state/folder")),
 		state_root: None,
 		layout: None,
+		default_branch: String::from("main"),
+		plan_present: true,
+		fact_map: std::collections::BTreeMap::new(),
 	}
 }
 

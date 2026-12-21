@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use repo_list::Layout;
@@ -25,6 +26,9 @@ pub struct Row {
 	pub state_folder: Option<PathBuf>,
 	pub state_root: Option<PathBuf>,
 	pub layout: Option<Layout>,
+	pub default_branch: String,
+	pub plan_present: bool,
+	pub(crate) fact_map: BTreeMap<String, String>,
 }
 
 impl Row {
