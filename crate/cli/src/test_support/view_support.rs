@@ -1,104 +1,92 @@
-use std::fs;
+use std::collections::VecDeque;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use app::Exit;
+use checkout::{Git, GitOutput, GitStep};
 use clap::{ColorChoice, Parser as _};
-use session::{SessionRecord, SessionStatus};
 use ui::test_support::asked_list::AskedList;
 use ui::test_support::captured::{Captured, captured};
 use ui::test_support::scripted_prompter::{ScriptedAnswer, ScriptedPrompter};
-use ui::{OutputOption, UiEnv};
+use ui::{LiveChoice, OutputOption, UiEnv};
+use view::{SlowRunner, StatusOutput};
 
 use crate::command::{Cli, Command};
 use crate::dispatch::reported;
-use crate::test_support::{Fixture, NOW_SECOND, Sandbox};
+use crate::test_support::Sandbox;
 use crate::view_command;
 
-pub(crate) const BARE: &str = r#"{"layout":"bare"}"#;
-
-pub(crate) fn state_root(sandbox: &Sandbox) -> PathBuf {
-	sandbox.dir.path().join("state")
+#[derive(Debug, Default)]
+struct FakeSlowState {
+	git_result_list: VecDeque<io::Result<GitOutput>>,
+	status_result_list: VecDeque<io::Result<StatusOutput>>,
+	git_call_list: Vec<(Vec<String>, PathBuf, Option<Duration>)>,
+	status_call_list: Vec<(Vec<String>, PathBuf, u64)>,
 }
 
-pub(crate) fn list_with_state(sandbox: &Sandbox, repo_json: &str) {
-	let state = state_root(sandbox);
-	sandbox.write_list(&format!(
-		r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":"{}","default":true}}],"repo":{repo_json}}}"#,
-		sandbox.root.display(),
-		state.display()
-	));
+#[derive(Debug, Default)]
+pub(crate) struct FakeSlow {
+	state: Mutex<FakeSlowState>,
 }
 
-pub(crate) fn write_progress(sandbox: &Sandbox, repo: &str, slug: &str, frontmatter: &str) {
-	write_progress_at(&state_root(sandbox), repo, slug, frontmatter);
+impl FakeSlow {
+	fn state(&self) -> MutexGuard<'_, FakeSlowState> {
+		self.state.lock().unwrap_or_else(PoisonError::into_inner)
+	}
+
+	pub(crate) fn push_git(&self, result: io::Result<GitOutput>) {
+		self.state().git_result_list.push_back(result);
+	}
+
+	pub(crate) fn push_status(&self, result: io::Result<StatusOutput>) {
+		self.state().status_result_list.push_back(result);
+	}
+
+	pub(crate) fn git_call_list(&self) -> Vec<(Vec<String>, PathBuf, Option<Duration>)> {
+		self.state().git_call_list.clone()
+	}
+
+	pub(crate) fn status_call_list(&self) -> Vec<(Vec<String>, PathBuf, u64)> {
+		self.state().status_call_list.clone()
+	}
 }
 
-pub(crate) fn write_progress_at(state: &Path, repo: &str, slug: &str, frontmatter: &str) {
-	let folder = state.join("repo").join(repo).join("branch").join(slug);
-	fs::create_dir_all(&folder).expect("branch folder");
-	fs::write(
-		folder.join("progress.md"),
-		format!("---\n{frontmatter}\n---\n\n## Resume here\n"),
-	)
-	.expect("progress");
+impl Git for FakeSlow {
+	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
+		let mut state = self.state();
+		state
+			.git_call_list
+			.push((step.argument.clone(), step.directory.clone(), step.timeout));
+		state.git_result_list.pop_front().unwrap_or_else(|| {
+			Ok(GitOutput {
+				passed: true,
+				stdout: String::new(),
+				stderr: String::new(),
+			})
+		})
+	}
 }
 
-pub(crate) fn state_at(sandbox: &Sandbox, name: &str) -> PathBuf {
-	let state = sandbox.dir.path().join(name);
-	fs::create_dir_all(&state).expect("state root");
-	state
-}
-
-pub(crate) fn root_dir(sandbox: &Sandbox, name: &str) -> PathBuf {
-	let root = sandbox.dir.path().join(name);
-	fs::create_dir_all(&root).expect("root dir");
-	root
-}
-
-pub(crate) fn root_entry(name: &str, path: &Path, state: Option<&Path>, default: bool) -> String {
-	let state_json = state.map_or_else(
-		|| String::from("null"),
-		|path| format!("\"{}\"", path.display()),
-	);
-	format!(
-		r#"{{"name":"{name}","path":"{}","state_root":{state_json},"default":{default}}}"#,
-		path.display()
-	)
-}
-
-pub(crate) fn write_roots(sandbox: &Sandbox, root_entries: &str, repo_json: &str) {
-	sandbox.write_list(&format!(
-		r#"{{"version":1,"root":[{root_entries}],"repo":{repo_json}}}"#
-	));
-}
-
-pub(crate) fn write_session(
-	sandbox: &Sandbox,
-	id: &str,
-	status: SessionStatus,
-	cwd: &Path,
-	activity: Option<&str>,
-) {
-	let directory = session::directory(&sandbox.runtime_dir);
-	session::write(
-		&directory,
-		id,
-		&SessionRecord {
-			cwd: cwd.to_path_buf(),
-			status,
-			time: NOW_SECOND - 125,
-			activity: activity.map(str::to_owned),
-		},
-	)
-	.expect("session");
-}
-
-pub(crate) fn plain_repo(sandbox: &Sandbox) -> PathBuf {
-	let directory = sandbox.root.join("plain");
-	let git_dir = directory.join(".git");
-	fs::create_dir_all(&git_dir).expect("plain git");
-	fs::write(git_dir.join("HEAD"), "ref: refs/heads/feature/plain\n").expect("head");
-	directory
+impl SlowRunner for FakeSlow {
+	fn run_status(
+		&self,
+		argv: &[String],
+		cwd: &Path,
+		timeout_second: u64,
+	) -> io::Result<StatusOutput> {
+		let mut state = self.state();
+		state
+			.status_call_list
+			.push((argv.to_vec(), cwd.to_path_buf(), timeout_second));
+		state.status_result_list.pop_front().unwrap_or_else(|| {
+			Ok(StatusOutput {
+				stdout: String::from(r#"{"version":1,"field":{}}"#),
+				stderr: String::new(),
+			})
+		})
+	}
 }
 
 pub(crate) fn parsed(argument: &[&str]) -> crate::command::ViewArgs {
@@ -126,6 +114,7 @@ pub(crate) fn ran(
 		cwd,
 		OutputOption {
 			color: Some(ColorChoice::Never),
+			live: Some(LiveChoice::Never),
 			..OutputOption::default()
 		},
 		&UiEnv::default(),
@@ -140,7 +129,46 @@ pub(crate) fn ran_with_option(
 	option: OutputOption,
 	env: &UiEnv,
 ) -> (Exit, Captured) {
-	let mut captured = captured(Some((20, 80)));
+	ran_captured(
+		sandbox,
+		argument,
+		pick,
+		cwd,
+		option,
+		env,
+		captured(Some((20, 80))),
+	)
+}
+
+pub(crate) fn ran_piped(
+	sandbox: &Sandbox,
+	argument: &[&str],
+	pick: Option<usize>,
+	cwd: Option<&Path>,
+) -> (Exit, Captured) {
+	ran_captured(
+		sandbox,
+		argument,
+		pick,
+		cwd,
+		OutputOption {
+			color: Some(ColorChoice::Never),
+			..OutputOption::default()
+		},
+		&UiEnv::default(),
+		captured(None),
+	)
+}
+
+fn ran_captured(
+	sandbox: &Sandbox,
+	argument: &[&str],
+	pick: Option<usize>,
+	cwd: Option<&Path>,
+	option: OutputOption,
+	env: &UiEnv,
+	mut captured: Captured,
+) -> (Exit, Captured) {
 	if let Some(index) = pick {
 		captured.stdio = captured
 			.stdio
@@ -168,6 +196,7 @@ pub(crate) fn ran_with_answers(
 	captured.stdio = captured.stdio.with_prompter(Box::new(prompter));
 	let option = OutputOption {
 		color: Some(ColorChoice::Never),
+		live: Some(LiveChoice::Never),
 		..OutputOption::default()
 	};
 	let mode = ui::mode(
@@ -183,51 +212,10 @@ pub(crate) fn ran_with_answers(
 	(exit, captured, asked)
 }
 
-pub(crate) fn two_root_fixture(
-	sandbox: &Sandbox,
-	p_default: bool,
-) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-	let p_path = root_dir(sandbox, "p");
-	let dev_path = root_dir(sandbox, "dev");
-	let p_state = state_at(sandbox, "p-state");
-	let dev_state = state_at(sandbox, "dev-state");
-	write_progress_at(
-		&p_state,
-		"p",
-		"one",
-		"goal: none\nrepo: p\nbranch: feature/p\nstatus: build\nwait: none\nupdated: 2026-12-10\nnext: p",
-	);
-	write_progress_at(
-		&dev_state,
-		"dev",
-		"two",
-		"goal: none\nrepo: dev\nbranch: feature/d\nstatus: build\nwait: none\nupdated: 2026-12-11\nnext: dev",
-	);
-	let roots = format!(
-		"{},{}",
-		root_entry("p", &p_path, Some(&p_state), p_default),
-		root_entry("dev", &dev_path, Some(&dev_state), false)
-	);
-	write_roots(sandbox, &roots, "{}");
-	(p_path, dev_path, p_state, dev_state)
-}
-
 pub(crate) fn out(captured: &Captured) -> String {
 	captured.out.text().expect("out")
 }
 
 pub(crate) fn err(captured: &Captured) -> String {
 	captured.err.text().expect("err")
-}
-
-pub(crate) fn dev_with_feature(sandbox: &Sandbox) -> Fixture {
-	list_with_state(sandbox, r#"{"dev":{"layout":"bare"}}"#);
-	let fixture = sandbox.bare("dev", &["main", "feature/x"]);
-	write_progress(
-		sandbox,
-		"dev",
-		"feature-x",
-		"goal: 3\nrepo: dev\nbranch: feature/x\nstatus: build\ntask: 1/2\nwait: agent\nupdated: 2026-12-10\nnext: link",
-	);
-	fixture
 }

@@ -33,6 +33,7 @@ fn pick_jumps_waiting_session_by_activating_activity() {
 	);
 	let (exit, captured) = ran(&sandbox, &["--pick"], Some(0), Some(&cwd));
 	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert!(out(&captured).contains("dev/feature-x"));
 	assert_eq!(*sandbox.desktop.activate_call.borrow(), ["dev/feature-x"]);
 	assert!(sandbox.desktop.open_call.borrow().is_empty());
 }
@@ -51,6 +52,7 @@ fn pick_waiting_session_without_activity_is_usage() {
 	);
 	let (exit, captured) = ran(&sandbox, &["--pick"], Some(0), Some(&cwd));
 	assert_eq!(exit, Exit::Usage);
+	assert!(out(&captured).contains("dev/feature-x"));
 	assert!(err(&captured).contains("1234567890abcdef"));
 	assert!(err(&captured).contains("activity"));
 	assert!(sandbox.desktop.open_call.borrow().is_empty());
@@ -69,6 +71,7 @@ fn pick_opens_plain_repo_checkout_with_resume_plan() {
 	);
 	let (exit, captured) = ran(&sandbox, &["--pick"], Some(0), Some(&directory));
 	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
+	assert!(out(&captured).contains("plain/feature"));
 	let state_folder = state_root(&sandbox).join("repo/plain/branch/feature");
 	let open = sandbox.desktop.open_call.borrow();
 	assert_eq!(open.len(), 1);
@@ -246,7 +249,8 @@ fn action_labels_name_branch_and_cwd_with_activity_and_age() {
 			.map(|(id, record)| view::SessionEntry { id, record })
 			.collect();
 	let root = view::roots(&list)[0];
-	let board = view::Board::load(&list, root, &entries, &sandbox.git).expect("board");
+	let mut board = view::Board::load(&list, root, &entries).expect("board");
+	view::fetch_slow(&list, root, &mut board, &sandbox.slow, &mut |_board| {});
 	let label = view_command::action_label(&board.actions()[0], NOW_SECOND);
 	assert!(label.contains("12345678"));
 	assert!(label.contains("feature/x"));

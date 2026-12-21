@@ -1,7 +1,7 @@
 use app::Exit;
 use clap::ColorChoice;
 use session::SessionStatus;
-use ui::{ColorEnv, OutputOption, UiEnv};
+use ui::{ColorEnv, LiveChoice, OutputOption, UiEnv};
 
 use crate::test_support::{
 	BARE, Sandbox, dev_with_feature, err, out, ran, ran_with_option, write_session,
@@ -68,7 +68,10 @@ fn list_no_color_output_has_no_ansi_on_a_terminal() {
 		&[],
 		None,
 		Some(&cwd),
-		OutputOption::default(),
+		OutputOption {
+			live: Some(LiveChoice::Never),
+			..OutputOption::default()
+		},
 		&env,
 	);
 	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
@@ -84,6 +87,7 @@ fn list_color_always_output_uses_the_view_theme() {
 	let cwd = fixture.worktree("feature/x");
 	let option = OutputOption {
 		color: Some(ColorChoice::Always),
+		live: Some(LiveChoice::Never),
 		..OutputOption::default()
 	};
 	let (exit, captured) =

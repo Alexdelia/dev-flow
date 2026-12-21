@@ -48,6 +48,12 @@ mod test_support;
 #[cfg(test)]
 mod view_list_test;
 #[cfg(test)]
+mod view_live_test;
+#[cfg(test)]
+mod view_non_live_test;
+#[cfg(test)]
+mod view_pick_board_test;
+#[cfg(test)]
 mod view_pick_test;
 #[cfg(test)]
 mod view_root_test;
