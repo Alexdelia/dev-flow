@@ -24,7 +24,7 @@ pub(crate) fn group_rows(row_list: &[Row], section_list: &[SectionConfig]) -> Ve
 		.collect();
 	let mut other_row_index_list = Vec::new();
 	for (row_index, row) in row_list.iter().enumerate() {
-		let resolved = flow::resolve_section(section_list, &row.fact_map);
+		let resolved = flow::resolve_section(section_list, &row.fact_map, &row.cell_state_map);
 		if let Some(section_index) = resolved.index {
 			if let Some(group) = group_list.get_mut(section_index) {
 				group.row_index_list.push(row_index);

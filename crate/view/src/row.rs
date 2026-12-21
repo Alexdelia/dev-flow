@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use repo_list::Layout;
 
 use crate::board::SessionEntry;
+use crate::cell_state::CellState;
+use crate::provider::RemoteField;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -29,6 +31,9 @@ pub struct Row {
 	pub default_branch: String,
 	pub plan_present: bool,
 	pub(crate) fact_map: BTreeMap<String, String>,
+	pub(crate) cell_state_map: BTreeMap<String, CellState>,
+	pub(crate) remote_map: BTreeMap<String, RemoteField>,
+	pub(crate) detail_list: Vec<String>,
 }
 
 impl Row {

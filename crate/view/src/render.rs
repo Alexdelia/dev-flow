@@ -10,5 +10,7 @@ mod line_test;
 mod section;
 #[cfg(test)]
 mod section_test;
+#[cfg(test)]
+mod slow_test;
 
 pub use board::render;

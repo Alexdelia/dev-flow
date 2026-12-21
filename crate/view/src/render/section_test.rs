@@ -46,13 +46,16 @@ fn row(state_folder: Option<&str>, wait: Option<&str>, status_list: &[SessionSta
 		default_branch: String::from("main"),
 		plan_present: state_folder.is_some(),
 		fact_map: BTreeMap::new(),
+		cell_state_map: BTreeMap::new(),
+		remote_map: BTreeMap::new(),
+		detail_list: Vec::new(),
 	};
 	row.fact_map = crate::fact::fact_map(&row);
 	row
 }
 
 fn section_name(row: &Row) -> String {
-	resolve_section(&default_section_list(), &row.fact_map).name
+	resolve_section(&default_section_list(), &row.fact_map, &row.cell_state_map).name
 }
 
 #[test]

@@ -4,11 +4,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use checkout::{Git, GitOutput, GitStep};
-use repo_list::{Layout, RepoList, RootConfig};
+use repo_list::Layout;
 
-use crate::git_fact::{needed_key_set, row_facts};
+use crate::git_fact::row_facts;
 use crate::row::Row;
-use crate::test_support::{NoopGit, Workspace, load_board};
 
 struct FakeGit {
 	call_list: RefCell<Vec<Vec<String>>>,
@@ -71,6 +70,9 @@ fn row(layout: Option<Layout>, directory: Option<&Path>) -> Row {
 		default_branch: String::from("main"),
 		plan_present: false,
 		fact_map: BTreeMap::new(),
+		cell_state_map: BTreeMap::new(),
+		remote_map: BTreeMap::new(),
+		detail_list: Vec::new(),
 	}
 }
 
@@ -257,43 +259,4 @@ fn non_bare_or_directory_less_rows_have_no_git_facts() {
 	let folder_git = FakeGit::new(vec![]);
 	assert!(row_facts(&folder, &folder_git, &needed).is_empty());
 	assert!(folder_git.call_list.borrow().is_empty());
-}
-
-#[test]
-fn needed_keys_come_from_columns_and_section_conditions() {
-	let text = r#"{"version":1,"root":[{"name":"dev","path":"/tmp","state_root":null,"column":["status","git.dirty"],"section":[{"name":"pushed","tone":"active","when":[{"git.unpushed":"0"},{"wait":"user"}]}]}],"repo":{}}"#;
-	let list = RepoList::parse(text).expect("list");
-	let root: &RootConfig = &list.root[0];
-	let needed = needed_key_set(root);
-	let expected: BTreeSet<String> = ["git.dirty", "git.unpushed"]
-		.into_iter()
-		.map(str::to_owned)
-		.collect();
-	assert_eq!(needed, expected);
-
-	let default_text =
-		r#"{"version":1,"root":[{"name":"p","path":"/tmp","state_root":null}],"repo":{}}"#;
-	let default_list = RepoList::parse(default_text).expect("list");
-	assert!(needed_key_set(&default_list.root[0]).is_empty());
-}
-
-#[test]
-fn default_root_board_makes_zero_git_calls() {
-	let workspace = Workspace::new();
-	let _fixture = workspace.bare_repo("dev", &["main", "feature/x"]);
-	let list = workspace.list();
-	let git = NoopGit::new();
-	let board = load_board(&list, "p", &[], &git);
-	assert_eq!(board.rows().len(), 1);
-	assert!(git.call_list.borrow().is_empty());
-
-	let text = format!(
-		r#"{{"version":1,"root":[{{"name":"dev","path":"{}","state_root":null,"column":["git.dirty"]}}],"repo":{{"dev":{{"layout":"bare"}}}}}}"#,
-		workspace.p_root.display()
-	);
-	let list = RepoList::parse(&text).expect("list");
-	let git = NoopGit::new();
-	let column_board = load_board(&list, "dev", &[], &git);
-	assert_eq!(column_board.rows().len(), 1);
-	assert_eq!(git.call_list.borrow().len(), 1);
 }

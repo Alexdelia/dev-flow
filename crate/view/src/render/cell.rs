@@ -3,7 +3,10 @@ use ui::{Fragment, Piece, Plain, Serializer, StyledLine, Tone};
 use unicode_width::UnicodeWidthStr;
 
 use crate::age::updated_age;
-use crate::leaf::{git, goal, missing, note, phase, plan_id, progress, question};
+use crate::cell_state::CellState;
+use crate::leaf::{
+	failed, fetching, git, goal, missing, note, phase, plan_id, progress, question, remote,
+};
 use crate::row::Row;
 use crate::theme::THEME;
 
@@ -54,6 +57,17 @@ pub(crate) fn row_cells(row: &Row, column_list: &[String], now_second: i64) -> R
 }
 
 fn column_cell(row: &Row, key: &str, now_second: i64) -> Cell {
+	match row.cell_state_map.get(key) {
+		Some(CellState::Fetching) => return cell(fetching::fetching()),
+		Some(CellState::Failed) => return cell(failed::failed()),
+		Some(CellState::Fresh) | None => {}
+	}
+	if let Some(field_key) = key.strip_prefix("remote.") {
+		return row.remote_map.get(field_key).map_or_else(
+			|| cell(missing::missing()),
+			|field| cell(remote::remote(&field.text, field.tone.map(Into::into))),
+		);
+	}
 	let value = row.fact_map.get(key).map(String::as_str);
 	match key {
 		"status" => status_cell(value),

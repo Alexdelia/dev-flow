@@ -1,7 +1,8 @@
 use ui::{Hue, Meaning, Theme, Weight, theme};
 
 use crate::leaf::{
-	git, goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
+	failed, fetching, git, goal, missing, muted, note, phase, plan_id, progress, proposal,
+	question, remote, section,
 };
 
 pub static THEME: Theme = theme![
@@ -158,4 +159,44 @@ pub static THEME: Theme = theme![
 		Weight::Regular,
 		Meaning::Warning
 	),
+	(
+		fetching::MARK,
+		Hue::Default,
+		Weight::Dim,
+		Meaning::SecondaryDetail,
+		ui::Mark::new("\u{f252}", "..")
+	),
+	(
+		failed::MARK,
+		Hue::Red,
+		Weight::Regular,
+		Meaning::Failed,
+		ui::Mark::new("!", "!")
+	),
+	(
+		remote::DEFAULT,
+		Hue::Default,
+		Weight::Regular,
+		Meaning::Neutral
+	),
+	(
+		remote::ATTENTION,
+		Hue::Yellow,
+		Weight::Regular,
+		Meaning::Warning
+	),
+	(
+		remote::ACTIVE,
+		Hue::Cyan,
+		Weight::Regular,
+		Meaning::InProgress
+	),
+	(
+		remote::MUTED,
+		Hue::Default,
+		Weight::Dim,
+		Meaning::SecondaryDetail
+	),
+	(remote::GOOD, Hue::Green, Weight::Regular, Meaning::Passed),
+	(remote::BAD, Hue::Red, Weight::Regular, Meaning::Failed),
 ];

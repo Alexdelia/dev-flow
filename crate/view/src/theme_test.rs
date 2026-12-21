@@ -7,13 +7,14 @@ use ui::{Ansi, Fragment, GlyphMode, Piece, Serializer, StyledLine, Tone};
 
 use crate::leaf::section::SectionTone;
 use crate::leaf::{
-	git, goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
+	failed, fetching, git, goal, missing, muted, note, phase, plan_id, progress, proposal,
+	question, remote, section,
 };
 use crate::theme::THEME;
 
 const APP_LEAF_PATH_LIST: &[&str] = &[
-	"git", "goal", "missing", "muted", "note", "phase", "plan_id", "progress", "proposal",
-	"question", "section",
+	"failed", "fetching", "git", "goal", "missing", "muted", "note", "phase", "plan_id",
+	"progress", "proposal", "question", "remote", "section",
 ];
 const APP_PLAIN_KEY_LIST: &[&str] = &["proposal.gap"];
 
@@ -55,6 +56,28 @@ fn git_sample_list() -> Vec<(&'static str, Fragment)> {
 	]
 }
 
+fn slow_sample_list() -> Vec<(&'static str, Fragment)> {
+	vec![
+		("fetching", fetching::fetching()),
+		("failed", failed::failed()),
+		("remote.default", remote::remote("ok", None)),
+		(
+			"remote.attention",
+			remote::remote("ok", Some(SectionTone::Attention)),
+		),
+		(
+			"remote.active",
+			remote::remote("ok", Some(SectionTone::Active)),
+		),
+		(
+			"remote.muted",
+			remote::remote("ok", Some(SectionTone::Muted)),
+		),
+		("remote.good", remote::remote("ok", Some(SectionTone::Good))),
+		("remote.bad", remote::remote("ok", Some(SectionTone::Bad))),
+	]
+}
+
 fn cell_sample_list() -> Vec<(&'static str, Fragment)> {
 	vec![
 		("plan_id", plan_id::plan_id("dev-flow", "view-output")),
@@ -92,6 +115,7 @@ fn app_sample_list() -> Vec<(&'static str, Fragment)> {
 	[
 		section_sample_list(),
 		git_sample_list(),
+		slow_sample_list(),
 		cell_sample_list(),
 		footer_sample_list(),
 	]
@@ -197,6 +221,26 @@ fn git_cells_carry_fixed_colors() {
 		assert_eq!(
 			ansi(git::upstream(word)),
 			format!("\u{1b}[2m{word}\u{1b}[0m")
+		);
+	}
+}
+
+#[test]
+fn slow_cell_marks_and_remote_tones_carry_their_fixed_colors() {
+	assert_eq!(ansi(fetching::fetching()), "\u{1b}[2m..\u{1b}[0m");
+	assert_eq!(ansi(failed::failed()), "\u{1b}[31m!\u{1b}[0m");
+	let table = [
+		(None, "ok"),
+		(Some(SectionTone::Attention), "\u{1b}[33mok"),
+		(Some(SectionTone::Active), "\u{1b}[36mok"),
+		(Some(SectionTone::Muted), "\u{1b}[2mok"),
+		(Some(SectionTone::Good), "\u{1b}[32mok"),
+		(Some(SectionTone::Bad), "\u{1b}[31mok"),
+	];
+	for (tone, expected) in table {
+		assert!(
+			ansi(remote::remote("ok", tone)).starts_with(expected),
+			"{tone:?}"
 		);
 	}
 }

@@ -1,3 +1,9 @@
+pub(crate) mod failed;
+#[cfg(test)]
+mod failed_test;
+pub(crate) mod fetching;
+#[cfg(test)]
+mod fetching_test;
 pub(crate) mod git;
 #[cfg(test)]
 mod git_test;
@@ -28,6 +34,9 @@ mod proposal_test;
 pub(crate) mod question;
 #[cfg(test)]
 mod question_test;
+pub(crate) mod remote;
+#[cfg(test)]
+mod remote_test;
 pub(crate) mod section;
 #[cfg(test)]
 mod section_test;

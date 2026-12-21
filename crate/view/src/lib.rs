@@ -4,6 +4,9 @@ mod age_test;
 mod any_root;
 mod associate;
 mod board;
+mod cell_state;
+#[cfg(test)]
+mod cell_state_test;
 mod fact;
 #[cfg(test)]
 mod fact_test;
@@ -39,6 +42,8 @@ mod board_scope_test;
 mod board_test;
 #[cfg(test)]
 mod frontmatter_test;
+#[cfg(test)]
+mod git_fact_needed_test;
 #[cfg(test)]
 mod git_fact_test;
 #[cfg(test)]

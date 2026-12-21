@@ -45,6 +45,9 @@ fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec
 		default_branch: String::from("main"),
 		plan_present: !spec.no_plan_data,
 		fact_map: std::collections::BTreeMap::new(),
+		cell_state_map: std::collections::BTreeMap::new(),
+		remote_map: std::collections::BTreeMap::new(),
+		detail_list: Vec::new(),
 	};
 	row.fact_map = crate::fact::fact_map(&row);
 	row

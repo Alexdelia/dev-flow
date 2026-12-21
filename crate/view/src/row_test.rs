@@ -26,6 +26,9 @@ fn row(id_folder: &str, goal: &str, wait: Option<&str>, updated: Option<&str>) -
 		default_branch: String::from("main"),
 		plan_present: true,
 		fact_map: std::collections::BTreeMap::new(),
+		cell_state_map: std::collections::BTreeMap::new(),
+		remote_map: std::collections::BTreeMap::new(),
+		detail_list: Vec::new(),
 	}
 }
 
