@@ -201,49 +201,6 @@ fn renders_sections_aligned_rows_details_and_footer() {
 }
 
 #[test]
-fn question_column_appears_only_when_a_row_has_questions() {
-	let board = board(
-		vec![
-			row(
-				"alpha",
-				"asked",
-				"1",
-				Some("build"),
-				RowSpec {
-					updated: Some("2026-12-16"),
-					question_count: 2,
-					next: Some("answer"),
-					..RowSpec::default()
-				},
-			),
-			row(
-				"alpha",
-				"quiet",
-				"1",
-				Some("build"),
-				RowSpec {
-					updated: Some("2026-12-16"),
-					next: Some("work"),
-					..RowSpec::default()
-				},
-			),
-		],
-		Vec::new(),
-		0,
-	);
-	let text = plain_text(&render(&board, NOW_SECOND));
-	assert!(
-		text.contains("alpha/asked  build  -  4h 35m ago  q2  g1  answer\n"),
-		"{text}"
-	);
-	assert!(
-		text.contains("alpha/quiet  build  -  4h 35m ago      g1  work"),
-		"{text}"
-	);
-	assert!(!text.contains("q0"));
-}
-
-#[test]
 fn non_empty_board_prints_all_four_sections_with_none_lines() {
 	let board = board(
 		vec![row(

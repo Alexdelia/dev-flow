@@ -46,7 +46,7 @@ in
     assertions = [
       {
         assertion = builtins.length (lib.filter (root: root.default) (lib.attrValues cfg.root)) <= 1;
-        message = "devFlow.root: at most one root may set `default = true`";
+        message = "devFlow.root.<name>.default: at most one root may set `default = true`";
       }
     ];
     xdg.configFile."dev-flow/repo-list.json".text = builtins.toJSON json;

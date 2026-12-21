@@ -16,7 +16,8 @@ use crate::dispatch::Session;
 
 mod fake_desktop;
 pub(crate) use fake_desktop::FakeDesktop;
-
+mod view_support;
+pub(crate) use view_support::*;
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 pub(crate) const NOW_SECOND: i64 = 3_000_000;
 

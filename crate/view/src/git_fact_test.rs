@@ -229,7 +229,11 @@ fn unused_facts_make_no_calls() {
 	let facts = row_facts(&row(Some(Layout::Bare), Some(&directory)), &git, &needed);
 	assert_eq!(facts.len(), 1);
 	assert_eq!(git.call_list.borrow().len(), 1);
-
+	let unpushed = BTreeSet::from([String::from("git.unpushed")]);
+	let git = FakeGit::new(vec![]);
+	let _ = row_facts(&row(Some(Layout::Bare), Some(&directory)), &git, &unpushed);
+	assert_eq!(git.call_list.borrow().len(), 1);
+	assert_eq!(git.call_list.borrow()[0][0], "rev-parse");
 	let git = FakeGit::new(vec![]);
 	let facts = row_facts(
 		&row(Some(Layout::Bare), Some(&directory)),

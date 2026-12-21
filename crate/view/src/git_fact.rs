@@ -52,7 +52,7 @@ pub(crate) fn row_facts(
 	let need_unpushed = needed.contains("git.unpushed");
 	let need_unpulled = needed.contains("git.unpulled");
 	if need_upstream || need_unpushed || need_unpulled {
-		let configured = upstream_configured(git, directory, &row.branch);
+		let configured = need_upstream && upstream_configured(git, directory, &row.branch);
 		let present = upstream_present(git, directory);
 		if need_upstream {
 			let value = if present {

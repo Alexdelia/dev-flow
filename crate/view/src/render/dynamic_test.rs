@@ -249,3 +249,42 @@ fn git_cells_render_labels_tones_zero_dim_and_commit_age() {
 		assert!(ansi_text(&board).contains(expected));
 	}
 }
+
+#[test]
+fn question_column_appears_only_when_a_row_has_questions() {
+	let mut asked = make_row(
+		"alpha",
+		"asked",
+		&[
+			("status", "build"),
+			("updated", "2026-12-16"),
+			("question", "2"),
+			("goal", "1"),
+			("next", "answer"),
+		],
+	);
+	asked.question_count = 2;
+	let quiet = make_row(
+		"alpha",
+		"quiet",
+		&[
+			("status", "build"),
+			("updated", "2026-12-16"),
+			("question", "0"),
+			("goal", "1"),
+			("next", "work"),
+		],
+	);
+	let section_list = vec![make_section("all", SectionTone::Muted, Vec::new(), None)];
+	let columns = ["status", "task", "updated", "question", "goal", "next"];
+	let text = plain_text(&make_board(vec![asked, quiet], section_list, &columns));
+	assert!(
+		text.contains("alpha/asked  build  -  4h 35m ago  q2  g1  answer\n"),
+		"{text}"
+	);
+	assert!(
+		text.contains("alpha/quiet  build  -  4h 35m ago      g1  work"),
+		"{text}"
+	);
+	assert!(!text.contains("q0"));
+}
