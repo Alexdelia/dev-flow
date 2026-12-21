@@ -23,7 +23,7 @@ struct RowSpec<'a> {
 }
 
 fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec<'_>) -> Row {
-	Row {
+	let mut row = Row {
 		repo: repo.to_owned(),
 		folder: folder.to_owned(),
 		branch: folder.to_owned(),
@@ -42,7 +42,12 @@ fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec
 		state_folder: (!spec.no_plan_data).then(|| PathBuf::from(format!("/state/{folder}"))),
 		state_root: None,
 		layout: None,
-	}
+		default_branch: String::from("main"),
+		plan_present: !spec.no_plan_data,
+		fact_map: std::collections::BTreeMap::new(),
+	};
+	row.fact_map = crate::fact::fact_map(&row);
+	row
 }
 
 fn session(id: &str, status: SessionStatus, cwd: &str) -> SessionEntry {
@@ -63,6 +68,8 @@ fn board(row_list: Vec<Row>, waiting_list: Vec<SessionEntry>, proposal_count: us
 		waiting_list,
 		action_list: Vec::new(),
 		proposal_count,
+		section_list: crate::flow::default_section_list(),
+		column_list: crate::flow::default_column_list(),
 	}
 }
 
@@ -191,49 +198,6 @@ fn renders_sections_aligned_rows_details_and_footer() {
 		"45 proposals open",
 	);
 	assert_eq!(text, expected);
-}
-
-#[test]
-fn question_column_appears_only_when_a_row_has_questions() {
-	let board = board(
-		vec![
-			row(
-				"alpha",
-				"asked",
-				"1",
-				Some("build"),
-				RowSpec {
-					updated: Some("2026-12-16"),
-					question_count: 2,
-					next: Some("answer"),
-					..RowSpec::default()
-				},
-			),
-			row(
-				"alpha",
-				"quiet",
-				"1",
-				Some("build"),
-				RowSpec {
-					updated: Some("2026-12-16"),
-					next: Some("work"),
-					..RowSpec::default()
-				},
-			),
-		],
-		Vec::new(),
-		0,
-	);
-	let text = plain_text(&render(&board, NOW_SECOND));
-	assert!(
-		text.contains("alpha/asked  build  -  4h 35m ago  q2  g1  answer\n"),
-		"{text}"
-	);
-	assert!(
-		text.contains("alpha/quiet  build  -  4h 35m ago      g1  work"),
-		"{text}"
-	);
-	assert!(!text.contains("q0"));
 }
 
 #[test]

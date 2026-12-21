@@ -1,11 +1,22 @@
 mod age;
 #[cfg(test)]
 mod age_test;
+mod any_root;
 mod associate;
 mod board;
+mod fact;
+#[cfg(test)]
+mod fact_test;
+mod flow;
+#[cfg(test)]
+mod flow_test;
 mod frontmatter;
+mod git_fact;
 mod leaf;
 mod render;
+mod root;
+#[cfg(test)]
+mod root_test;
 mod row;
 mod scan;
 mod theme;
@@ -15,16 +26,23 @@ mod usage;
 
 pub use board::{Action, Board, SessionEntry};
 pub use render::render;
+pub use root::{default_root, root_for_cwd, root_named, roots};
 pub use row::Row;
 pub use theme::THEME;
 
+#[cfg(test)]
+mod board_scope_test;
 #[cfg(test)]
 mod board_test;
 #[cfg(test)]
 mod frontmatter_test;
 #[cfg(test)]
+mod git_fact_test;
+#[cfg(test)]
 mod render_test;
 #[cfg(test)]
 mod row_test;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod usage_test;

@@ -16,7 +16,8 @@ use crate::dispatch::Session;
 
 mod fake_desktop;
 pub(crate) use fake_desktop::FakeDesktop;
-
+mod view_support;
+pub(crate) use view_support::*;
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 pub(crate) const NOW_SECOND: i64 = 3_000_000;
 
@@ -143,7 +144,7 @@ impl Sandbox {
 
 	pub(crate) fn list(&self, repo: &str, body: &str) {
 		self.write_list(&format!(
-			r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":null}}],"repo":{{"{repo}":{body}}}}}"#,
+			r#"{{"version":1,"root":[{{"name":"p","path":"{}","state_root":null,"default":true}}],"repo":{{"{repo}":{body}}}}}"#,
 			self.root.display()
 		));
 	}

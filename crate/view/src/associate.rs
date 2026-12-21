@@ -69,11 +69,15 @@ pub(crate) fn action_list(
 	session_list: &[SessionEntry],
 	resolved_list: &[Option<Resolved>],
 	associated: &[bool],
+	other_associated: &[bool],
 	row_list: &[Row],
 ) -> Vec<Action> {
 	let mut action_list = Vec::new();
 	for (index, entry) in session_list.iter().enumerate() {
 		if entry.record.status != SessionStatus::Waiting {
+			continue;
+		}
+		if other_associated.get(index).copied().unwrap_or(false) {
 			continue;
 		}
 		let resolved = resolved_list.get(index).and_then(Option::as_ref);

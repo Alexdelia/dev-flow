@@ -32,6 +32,8 @@ pub(crate) enum Command {
 
 #[derive(Debug, Args)]
 pub(crate) struct ViewArgs {
+	#[arg(value_name = "ROOT", help = "root name from the repo list")]
+	pub(crate) root: Option<String>,
 	#[arg(long, help = "pick a waiting session or stalled branch")]
 	pub(crate) pick: bool,
 }

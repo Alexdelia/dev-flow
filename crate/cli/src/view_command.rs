@@ -12,8 +12,12 @@ const EMPTY_PICK_MESSAGE: &str = "nothing waiting or stalled";
 
 pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliError> {
 	let list = repo_selection::loaded(session)?;
+	let offered_root_list = view::roots(&list);
+	let Some(root) = choose_root(&offered_root_list, args.root.as_deref(), session)? else {
+		return Ok(());
+	};
 	let entry_list = session_entry_list(session);
-	let board = Board::load(&list, &entry_list)
+	let board = Board::load(&list, root, &entry_list, session.git)
 		.map_err(|error| CliError::io(format!("cannot build the view: {error}")))?;
 	if !args.pick {
 		return print_board(session, &board);
@@ -33,6 +37,47 @@ pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliE
 		return Ok(());
 	};
 	execute(action, session, &list)
+}
+
+fn choose_root<'a>(
+	root_list: &[&'a repo_list::RootConfig],
+	argument: Option<&str>,
+	session: &mut Session<'_>,
+) -> Result<Option<&'a repo_list::RootConfig>, CliError> {
+	if let Some(name) = argument {
+		return view::root_named(root_list, name).map(Some).ok_or_else(|| {
+			CliError::usage(format!("unknown root {name}; {}", root_help(root_list)))
+		});
+	}
+	if let Some(cwd) = session.cwd.as_deref()
+		&& let Some(root) = view::root_for_cwd(root_list, cwd)
+	{
+		return Ok(Some(root));
+	}
+	if session.stdio.can_ask() {
+		if root_list.len() == 1 {
+			return Ok(root_list.first().copied());
+		}
+		let name_list: Vec<String> = root_list.iter().map(|root| root.name.clone()).collect();
+		return Ok(picker::pick_index(session.stdio, session.mode, &name_list)?
+			.and_then(|index| root_list.get(index).copied()));
+	}
+	view::default_root(root_list)
+		.map(Some)
+		.ok_or_else(|| CliError::usage(root_help(root_list)))
+}
+
+fn root_help(root_list: &[&repo_list::RootConfig]) -> String {
+	let names = if root_list.is_empty() {
+		String::from("none")
+	} else {
+		root_list
+			.iter()
+			.map(|root| root.name.as_str())
+			.collect::<Vec<_>>()
+			.join(", ")
+	};
+	format!("available roots: {names}; run dev-flow view <root>")
 }
 
 fn session_entry_list(session: &Session<'_>) -> Vec<SessionEntry> {

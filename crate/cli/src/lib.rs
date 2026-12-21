@@ -40,7 +40,11 @@ mod session_command_test;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
-mod view_command_test;
+mod view_list_test;
+#[cfg(test)]
+mod view_pick_test;
+#[cfg(test)]
+mod view_root_test;
 #[cfg(test)]
 mod worktree_command_test;
 #[cfg(test)]
