@@ -69,6 +69,6 @@ fn default_progress_file() -> String {
 	String::from("progress.md")
 }
 
-fn default_fetch_parallel() -> usize {
+const fn default_fetch_parallel() -> usize {
 	4
 }

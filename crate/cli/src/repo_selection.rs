@@ -115,6 +115,9 @@ fn default_config() -> RepoConfig {
 		prune: Vec::new(),
 		hook: true,
 		hook_route: None,
+		fetch: false,
+		status_command: None,
+		status_timeout_second: 20,
 	}
 }
 

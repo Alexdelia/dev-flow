@@ -102,6 +102,11 @@
               type = lib.types.nullOr (lib.types.listOf lib.types.str);
               default = null;
             };
+            fetch_parallel = lib.mkOption {
+              description = "most slow jobs a root runs at once";
+              type = lib.types.ints.positive;
+              default = 4;
+            };
           };
         }
       );
@@ -150,6 +155,21 @@
               description = "command a session should use when `hook` is false";
               type = lib.types.nullOr lib.types.str;
               default = null;
+            };
+            fetch = lib.mkOption {
+              description = "fetch origin before computing this repo's git facts";
+              type = lib.types.bool;
+              default = false;
+            };
+            status_command = lib.mkOption {
+              description = "provider argv template run once per worktree row; placeholders `{branch}`, `{folder}`, `{worktree}`, `{repo}`";
+              type = lib.types.nullOr (lib.types.listOf lib.types.str);
+              default = null;
+            };
+            status_timeout_second = lib.mkOption {
+              description = "bound in seconds for every slow job of this repo";
+              type = lib.types.ints.positive;
+              default = 20;
             };
           };
         }

@@ -18,18 +18,27 @@ let
       // lib.optionalAttrs (root.plan != null) { inherit (root) plan; }
       // lib.optionalAttrs (root.section != null) { inherit (root) section; }
       // lib.optionalAttrs (root.column != null) { inherit (root) column; }
+      // {
+        inherit (root) fetch_parallel;
+      }
     ) cfg.root;
-    repo = lib.mapAttrs (_: repo: {
-      inherit (repo)
-        layout
-        default_branch
-        seed
-        prune
-        hook
-        hook_route
-        ;
-      link = lib.mapAttrs (_: toString) repo.link;
-    }) cfg.repo;
+    repo = lib.mapAttrs (
+      _: repo:
+      {
+        inherit (repo)
+          layout
+          default_branch
+          seed
+          prune
+          hook
+          hook_route
+          fetch
+          status_timeout_second
+          ;
+        link = lib.mapAttrs (_: toString) repo.link;
+      }
+      // lib.optionalAttrs (repo.status_command != null) { inherit (repo) status_command; }
+    ) cfg.repo;
   };
   dataFile = lib.concatMapAttrs (
     name: repo:

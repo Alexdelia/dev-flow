@@ -26,7 +26,7 @@ pub struct RepoConfig {
 	pub status_timeout_second: u64,
 }
 
-fn default_status_timeout_second() -> u64 {
+const fn default_status_timeout_second() -> u64 {
 	20
 }
 

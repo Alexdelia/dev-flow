@@ -44,31 +44,40 @@ fn slow_fields_default() {
 	assert_eq!(repo.status_timeout_second, 20);
 }
 
+fn placeholder(name: &str) -> String {
+	format!("{{{name}}}")
+}
+
 #[test]
 fn slow_fields_parse() {
-	let text = r#"{
+	let template = r#"{
 		"version": 1,
 		"root": [],
 		"repo": {
 			"black-mamba": {
 				"layout": "bare",
 				"fetch": true,
-				"status_command": ["provider", "{branch}", "{folder}", "{worktree}", "{repo}"],
+				"status_command": ["provider", "BRANCH", "FOLDER", "WORKTREE", "REPO"],
 				"status_timeout_second": 5
 			}
 		}
 	}"#;
-	let list = RepoList::parse(text).expect("slow list");
+	let text = template
+		.replace("BRANCH", &placeholder("branch"))
+		.replace("FOLDER", &placeholder("folder"))
+		.replace("WORKTREE", &placeholder("worktree"))
+		.replace("REPO", &placeholder("repo"));
+	let list = RepoList::parse(&text).expect("slow list");
 	let repo = list.repo("black-mamba").expect("black-mamba");
 	assert!(repo.fetch);
 	assert_eq!(
 		repo.status_command,
 		Some(vec![
 			String::from("provider"),
-			String::from("{branch}"),
-			String::from("{folder}"),
-			String::from("{worktree}"),
-			String::from("{repo}")
+			placeholder("branch"),
+			placeholder("folder"),
+			placeholder("worktree"),
+			placeholder("repo")
 		])
 	);
 	assert_eq!(repo.status_timeout_second, 5);
