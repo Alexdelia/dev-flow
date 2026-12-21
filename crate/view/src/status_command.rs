@@ -1,5 +1,10 @@
 use crate::row::Row;
 
+const BRANCH_PLACEHOLDER: &str = "{branch}";
+const FOLDER_PLACEHOLDER: &str = "{folder}";
+const REPO_PLACEHOLDER: &str = "{repo}";
+const WORKTREE_PLACEHOLDER: &str = "{worktree}";
+
 pub(crate) fn expand_command(template: &[String], row: &Row) -> Vec<String> {
 	let worktree = row
 		.directory
@@ -9,10 +14,10 @@ pub(crate) fn expand_command(template: &[String], row: &Row) -> Vec<String> {
 		.iter()
 		.map(|argument| {
 			argument
-				.replace("{branch}", &row.branch)
-				.replace("{folder}", &row.folder)
-				.replace("{repo}", &row.repo)
-				.replace("{worktree}", &worktree)
+				.replace(BRANCH_PLACEHOLDER, &row.branch)
+				.replace(FOLDER_PLACEHOLDER, &row.folder)
+				.replace(REPO_PLACEHOLDER, &row.repo)
+				.replace(WORKTREE_PLACEHOLDER, &worktree)
 		})
 		.collect()
 }

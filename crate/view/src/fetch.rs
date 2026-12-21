@@ -24,7 +24,7 @@ enum WorkJob {
 	},
 	Git {
 		row_index: usize,
-		row: Row,
+		row: Box<Row>,
 		needed: BTreeSet<String>,
 		timeout: Duration,
 	},
@@ -144,7 +144,7 @@ fn build_work_job(
 			Some(WorkJob::Git {
 				row_index: *row_index,
 				timeout: Duration::from_secs(repo_timeout_second(list, &row.repo)),
-				row,
+				row: Box::new(row),
 				needed: git_key_set.clone(),
 			})
 		}

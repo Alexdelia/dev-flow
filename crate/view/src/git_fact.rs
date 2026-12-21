@@ -74,73 +74,19 @@ pub(crate) fn row_facts(
 			}
 		}
 	}
-	let need_upstream = needed.contains("git.upstream");
-	let need_unpushed = needed.contains("git.unpushed");
-	let need_unpulled = needed.contains("git.unpulled");
-	if need_upstream || need_unpushed || need_unpulled {
-		let configured_result =
-			need_upstream.then(|| upstream_configured(git, directory, row, timeout));
-		let present_result = upstream_present(git, directory, timeout);
-		let hard_failure = configured_result
-			.as_ref()
-			.and_then(|result| result.as_ref().err())
-			.is_some_and(is_hard_failure)
-			|| present_result.as_ref().err().is_some_and(is_hard_failure);
-		if hard_failure {
-			for key in ["git.upstream", "git.unpushed", "git.unpulled"] {
-				let wanted = match key {
-					"git.upstream" => need_upstream,
-					"git.unpushed" => need_unpushed,
-					_ => need_unpulled,
-				};
-				if wanted {
-					let _ = failed_key_set.insert(String::from(key));
-				}
-			}
-		} else {
-			let configured = configured_result.and_then(Result::ok).unwrap_or(false);
-			let present = present_result.unwrap_or(false);
-			if need_upstream {
-				let value = if present {
-					"present"
-				} else if configured {
-					"gone"
-				} else {
-					"none"
-				};
-				let _ = value_map.insert(String::from("git.upstream"), String::from(value));
-			}
-			if need_unpushed {
-				if present {
-					match rev_list_count(git, directory, "@{upstream}..HEAD", timeout) {
-						Ok(Some(value)) => {
-							let _ = value_map.insert(String::from("git.unpushed"), value);
-						}
-						Ok(None) => {}
-						Err(_) => {
-							let _ = failed_key_set.insert(String::from("git.unpushed"));
-						}
-					}
-				} else {
-					let _ = value_map.insert(String::from("git.unpushed"), String::from("-"));
-				}
-			}
-			if need_unpulled {
-				if present {
-					match rev_list_count(git, directory, "HEAD..@{upstream}", timeout) {
-						Ok(Some(value)) => {
-							let _ = value_map.insert(String::from("git.unpulled"), value);
-						}
-						Ok(None) => {}
-						Err(_) => {
-							let _ = failed_key_set.insert(String::from("git.unpulled"));
-						}
-					}
-				} else {
-					let _ = value_map.insert(String::from("git.unpulled"), String::from("0"));
-				}
-			}
-		}
+	if needed.contains("git.upstream")
+		|| needed.contains("git.unpushed")
+		|| needed.contains("git.unpulled")
+	{
+		apply_upstream(
+			row,
+			git,
+			directory,
+			needed,
+			timeout,
+			&mut value_map,
+			&mut failed_key_set,
+		);
 	}
 	if needed.contains("git.default_unpulled") {
 		let range = format!("{}..origin/{}", row.default_branch, row.default_branch);
@@ -188,6 +134,83 @@ pub(crate) fn row_facts(
 	GitFacts {
 		value_map,
 		failed_key_set,
+	}
+}
+
+fn apply_upstream(
+	row: &Row,
+	git: &dyn Git,
+	directory: &Path,
+	needed: &BTreeSet<String>,
+	timeout: Duration,
+	value_map: &mut BTreeMap<String, String>,
+	failed_key_set: &mut BTreeSet<String>,
+) {
+	let need_upstream = needed.contains("git.upstream");
+	let need_unpushed = needed.contains("git.unpushed");
+	let need_unpulled = needed.contains("git.unpulled");
+	let configured_result =
+		need_upstream.then(|| upstream_configured(git, directory, row, timeout));
+	let present_result = upstream_present(git, directory, timeout);
+	let hard_failure = configured_result
+		.as_ref()
+		.and_then(|result| result.as_ref().err())
+		.is_some_and(is_hard_failure)
+		|| present_result.as_ref().err().is_some_and(is_hard_failure);
+	if hard_failure {
+		for key in ["git.upstream", "git.unpushed", "git.unpulled"] {
+			let wanted = match key {
+				"git.upstream" => need_upstream,
+				"git.unpushed" => need_unpushed,
+				_ => need_unpulled,
+			};
+			if wanted {
+				let _ = failed_key_set.insert(String::from(key));
+			}
+		}
+		return;
+	}
+	let configured = configured_result.and_then(Result::ok).unwrap_or(false);
+	let present = present_result.unwrap_or(false);
+	if need_upstream {
+		let value = if present {
+			"present"
+		} else if configured {
+			"gone"
+		} else {
+			"none"
+		};
+		let _ = value_map.insert(String::from("git.upstream"), String::from(value));
+	}
+	if need_unpushed {
+		if present {
+			match rev_list_count(git, directory, "@{upstream}..HEAD", timeout) {
+				Ok(Some(value)) => {
+					let _ = value_map.insert(String::from("git.unpushed"), value);
+				}
+				Ok(None) => {}
+				Err(_) => {
+					let _ = failed_key_set.insert(String::from("git.unpushed"));
+				}
+			}
+		} else {
+			let _ = value_map.insert(String::from("git.unpushed"), String::from("-"));
+		}
+	}
+	if need_unpulled {
+		if present {
+			match rev_list_count(git, directory, "HEAD..@{upstream}", timeout) {
+				Ok(Some(value)) => {
+					let _ = value_map.insert(String::from("git.unpulled"), value);
+				}
+				Ok(None) => {}
+				Err(_) => {
+					let _ = failed_key_set.insert(String::from("git.unpulled"));
+				}
+			}
+		} else {
+			let _ = value_map.insert(String::from("git.unpulled"), String::from("0"));
+		}
 	}
 }
 

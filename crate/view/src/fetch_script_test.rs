@@ -88,27 +88,27 @@ impl SlowRunner for ScriptSlow {
 	}
 }
 
-pub(crate) fn git_passed(stdout: &str) -> io::Result<GitOutput> {
-	Ok(GitOutput {
+pub(crate) fn git_passed(stdout: &str) -> GitOutput {
+	GitOutput {
 		passed: true,
 		stdout: stdout.to_owned(),
 		stderr: String::new(),
-	})
+	}
 }
 
-pub(crate) fn git_failed(stderr: &str) -> io::Result<GitOutput> {
-	Ok(GitOutput {
+pub(crate) fn git_failed(stderr: &str) -> GitOutput {
+	GitOutput {
 		passed: false,
 		stdout: String::new(),
 		stderr: stderr.to_owned(),
-	})
+	}
 }
 
-pub(crate) fn status_ok(stdout: &str, stderr: &str) -> io::Result<StatusOutput> {
-	Ok(StatusOutput {
+pub(crate) fn status_ok(stdout: &str, stderr: &str) -> StatusOutput {
+	StatusOutput {
 		stdout: stdout.to_owned(),
 		stderr: stderr.to_owned(),
-	})
+	}
 }
 
 pub(crate) fn list_with(workspace: &Workspace, column_list: &[&str], repo_json: &str) -> RepoList {

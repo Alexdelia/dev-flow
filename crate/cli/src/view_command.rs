@@ -30,7 +30,7 @@ pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliE
 	let mut live = LiveBoard::new();
 	if live_candidate {
 		live.draw(session.stdio, session.mode, &first_frame, size)
-			.map_err(live_error)?;
+			.map_err(|error| live_error(&error))?;
 	}
 	let overflow = Cell::new(false);
 	let mut write_error = None;
@@ -54,17 +54,19 @@ pub(crate) fn run(args: &ViewArgs, session: &mut Session<'_>) -> Result<(), CliE
 		});
 	}
 	if let Some(error) = write_error {
-		return Err(live_error(error));
+		return Err(live_error(&error));
 	}
 	if live_candidate {
 		if overflow.get() {
-			live.erase(session.stdio).map_err(live_error)?;
+			live.erase(session.stdio)
+				.map_err(|error| live_error(&error))?;
 			print_board(session, &board)?;
 		} else {
 			let final_frame = view::render(&board, session.now_second);
 			live.draw(session.stdio, session.mode, &final_frame, size)
-				.map_err(live_error)?;
-			live.finish(session.stdio).map_err(live_error)?;
+				.map_err(|error| live_error(&error))?;
+			live.finish(session.stdio)
+				.map_err(|error| live_error(&error))?;
 		}
 	} else {
 		print_board(session, &board)?;
@@ -142,7 +144,7 @@ fn session_entry_list(session: &Session<'_>) -> Vec<SessionEntry> {
 		.collect()
 }
 
-fn live_error(error: io::Error) -> CliError {
+fn live_error(error: &io::Error) -> CliError {
 	CliError::io(format!("cannot write: {error}"))
 }
 

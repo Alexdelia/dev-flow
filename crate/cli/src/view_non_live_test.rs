@@ -15,7 +15,7 @@ fn not_live_waits_and_prints_one_frame_with_failed_cells() {
 	let _fixture = sandbox.bare("dev", &["main", "feature/x"]);
 	sandbox
 		.slow
-		.push_status(Err(io::Error::other("timed out after 20s")));
+		.push_status_error(io::Error::other("timed out after 20s"));
 	let (exit, captured) = ran(&sandbox, &[], None, None);
 	assert_eq!(exit, Exit::Ok, "{}", err(&captured));
 	let text = out(&captured);

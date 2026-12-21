@@ -139,8 +139,8 @@ pub(crate) fn session(
 pub(crate) struct FakeSlow {
 	pub(crate) git_call_list: Mutex<Vec<Vec<String>>>,
 	pub(crate) status_call_list: Mutex<Vec<(Vec<String>, String, u64)>>,
-	git_output_list: Mutex<VecDeque<GitOutput>>,
-	status_output_list: Mutex<VecDeque<io::Result<StatusOutput>>>,
+	git_script: Mutex<VecDeque<GitOutput>>,
+	status_script: Mutex<VecDeque<io::Result<StatusOutput>>>,
 }
 
 impl Default for FakeSlow {
@@ -148,8 +148,8 @@ impl Default for FakeSlow {
 		Self {
 			git_call_list: Mutex::new(Vec::new()),
 			status_call_list: Mutex::new(Vec::new()),
-			git_output_list: Mutex::new(VecDeque::new()),
-			status_output_list: Mutex::new(VecDeque::new()),
+			git_script: Mutex::new(VecDeque::new()),
+			status_script: Mutex::new(VecDeque::new()),
 		}
 	}
 }
@@ -161,7 +161,7 @@ impl Git for FakeSlow {
 			.expect("lock")
 			.push(step.argument.clone());
 		let output = self
-			.git_output_list
+			.git_script
 			.lock()
 			.expect("lock")
 			.pop_front()
@@ -182,11 +182,8 @@ impl SlowRunner for FakeSlow {
 			cwd.display().to_string(),
 			timeout_second,
 		));
-		let output = self.status_output_list.lock().expect("lock").pop_front();
-		match output {
-			Some(output) => output,
-			None => Ok(StatusOutput::default()),
-		}
+		let output = self.status_script.lock().expect("lock").pop_front();
+		output.unwrap_or_else(|| Ok(StatusOutput::default()))
 	}
 }
 

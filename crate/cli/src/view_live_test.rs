@@ -1,5 +1,3 @@
-use std::io;
-
 use app::Exit;
 use checkout::GitOutput;
 use clap::ColorChoice;
@@ -11,19 +9,19 @@ use crate::test_support::{Sandbox, err, out, ran_piped, ran_with_option, write_r
 const PROVIDER_READY: &str =
 	r#"{"version":1,"field":{"ci":{"state":"ready","text":"green","tone":"good"}}}"#;
 
-fn status_ok(stdout: &str) -> io::Result<StatusOutput> {
-	Ok(StatusOutput {
+fn status_ok(stdout: &str) -> StatusOutput {
+	StatusOutput {
 		stdout: stdout.to_owned(),
 		stderr: String::new(),
-	})
+	}
 }
 
-fn git_passed(stdout: &str) -> io::Result<GitOutput> {
-	Ok(GitOutput {
+fn git_passed(stdout: &str) -> GitOutput {
+	GitOutput {
 		passed: true,
 		stdout: stdout.to_owned(),
 		stderr: String::new(),
-	})
+	}
 }
 
 fn live_option() -> OutputOption {

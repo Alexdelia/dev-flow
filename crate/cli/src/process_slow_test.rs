@@ -12,12 +12,14 @@ use crate::process_slow::ProcessSlow;
 
 #[derive(Default)]
 struct FakeGit {
-	timeout: RefCell<Option<Option<Duration>>>,
+	timeout: RefCell<Option<Duration>>,
+	called: RefCell<bool>,
 }
 
 impl Git for FakeGit {
 	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
-		*self.timeout.borrow_mut() = Some(step.timeout);
+		*self.called.borrow_mut() = true;
+		*self.timeout.borrow_mut() = step.timeout;
 		Ok(GitOutput::default())
 	}
 }
@@ -32,7 +34,8 @@ fn bounded_git_step_carries_timeout() {
 		Duration::from_secs(3),
 	);
 	let _ = git.run(&step).expect("run");
-	assert_eq!(*git.timeout.borrow(), Some(Some(Duration::from_secs(3))));
+	assert!(*git.called.borrow());
+	assert_eq!(*git.timeout.borrow(), Some(Duration::from_secs(3)));
 
 	let terminate = |pid: u32| terminate_pid(pid);
 	let slow = ProcessSlow::new(SystemClock::start(), &terminate);

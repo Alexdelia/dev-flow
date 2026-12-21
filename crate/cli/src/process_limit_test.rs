@@ -27,7 +27,7 @@ fn bounded_command_finishes_and_keeps_stdout() {
 	assert!(!ended.timed_out);
 	assert!(ended.end.passed());
 	assert_eq!(ended.end.stdout, "hello\n");
-	assert!(ended.end.stderr_tail.is_empty());
+	assert_eq!(ended.end.stderr_tail.len(), 0);
 }
 
 #[test]

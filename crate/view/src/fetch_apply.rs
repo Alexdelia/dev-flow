@@ -118,7 +118,7 @@ fn apply_status(
 					match result {
 						Ok(field) => {
 							let _ = row.remote_map.insert(field_key.clone(), field.clone());
-							let _ = row.fact_map.insert(fact_key.clone(), field.state.clone());
+							let _ = row.fact_map.insert(fact_key.clone(), field.state);
 							let _ = row.cell_state_map.insert(fact_key, CellState::Fresh);
 						}
 						Err(error) => {

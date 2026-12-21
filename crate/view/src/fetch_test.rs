@@ -34,7 +34,7 @@ fn first_frame_has_all_slow_cells_fetching() {
 	}
 	assert!(!row.fact_map.contains_key("git.dirty"));
 	assert!(row.remote_map.is_empty());
-	assert!(row.detail_list.is_empty());
+	assert_eq!(row.detail_list.len(), 0);
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn fetch_runs_once_before_repo_git_jobs() {
 	);
 	let mut board = first_frame(&list);
 	let slow = ScriptSlow::new(
-		vec![git_passed(""), git_passed(" M a.rs\n?? b.rs\n")],
+		vec![Ok(git_passed("")), Ok(git_passed(" M a.rs\n?? b.rs\n"))],
 		Vec::new(),
 	);
 	run_fetch(&list, &mut board, &slow);
@@ -79,8 +79,8 @@ fn fetch_failure_keeps_git_facts_and_adds_detail() {
 	let mut board = first_frame(&list);
 	let slow = ScriptSlow::new(
 		vec![
-			git_failed("network down\nsecond line"),
-			git_passed(" M a.rs\n"),
+			Ok(git_failed("network down\nsecond line")),
+			Ok(git_passed(" M a.rs\n")),
 		],
 		Vec::new(),
 	);
@@ -101,7 +101,7 @@ fn fetch_false_makes_no_fetch_call() {
 	let _fixture = workspace.bare_repo("dev", &["main", "feature/x"]);
 	let list = list_with(&workspace, &["git.dirty"], r#"{"dev":{"layout":"bare"}}"#);
 	let mut board = first_frame(&list);
-	let slow = ScriptSlow::new(vec![git_passed(" M a.rs\n")], Vec::new());
+	let slow = ScriptSlow::new(vec![Ok(git_passed(" M a.rs\n"))], Vec::new());
 	run_fetch(&list, &mut board, &slow);
 	assert_eq!(slow.call_order(), ["git status --porcelain"]);
 	assert_eq!(
@@ -126,14 +126,14 @@ fn fetch_unit_reports_each_result_to_callback() {
 	let slow = ScriptSlow::new(
 		Vec::new(),
 		vec![
-			status_ok(
+			Ok(status_ok(
 				r#"{"version":1,"field":{"ci":{"state":"ok","text":"green"}}}"#,
 				"",
-			),
-			status_ok(
+			)),
+			Ok(status_ok(
 				r#"{"version":1,"field":{"ci":{"state":"ok","text":"green"}}}"#,
 				"",
-			),
+			)),
 		],
 	);
 	let mut fresh_count_list = Vec::new();

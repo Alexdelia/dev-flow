@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::Write;
 
 use app::Exit;
 use clap::ColorChoice;
@@ -16,11 +16,11 @@ use crate::view_command;
 const PROVIDER_READY: &str =
 	r#"{"version":1,"field":{"ci":{"state":"ready","text":"green","tone":"good"}}}"#;
 
-fn status_ok(stdout: &str) -> io::Result<StatusOutput> {
-	Ok(StatusOutput {
+fn status_ok(stdout: &str) -> StatusOutput {
+	StatusOutput {
 		stdout: stdout.to_owned(),
 		stderr: String::new(),
-	})
+	}
 }
 
 struct MarkerPrompter {

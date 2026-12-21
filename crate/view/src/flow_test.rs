@@ -203,13 +203,13 @@ fn fetching_and_failed_facts_match_no_section() {
 		&state_map(&[("wait", CellState::Failed)])
 	));
 	assert!(
-		!resolve_section(
-			&[section.clone()],
+		resolve_section(
+			&[section],
 			&fact_map,
 			&state_map(&[("wait", CellState::Fetching)])
 		)
 		.index
-		.is_some()
+		.is_none()
 	);
 }
 

@@ -20,8 +20,8 @@ use crate::view_command;
 
 #[derive(Debug, Default)]
 struct FakeSlowState {
-	git_result_list: VecDeque<io::Result<GitOutput>>,
-	status_result_list: VecDeque<io::Result<StatusOutput>>,
+	git_script: VecDeque<io::Result<GitOutput>>,
+	status_script: VecDeque<io::Result<StatusOutput>>,
 	git_call_list: Vec<(Vec<String>, PathBuf, Option<Duration>)>,
 	status_call_list: Vec<(Vec<String>, PathBuf, u64)>,
 }
@@ -36,12 +36,16 @@ impl FakeSlow {
 		self.state.lock().unwrap_or_else(PoisonError::into_inner)
 	}
 
-	pub(crate) fn push_git(&self, result: io::Result<GitOutput>) {
-		self.state().git_result_list.push_back(result);
+	pub(crate) fn push_git(&self, result: GitOutput) {
+		self.state().git_script.push_back(Ok(result));
 	}
 
-	pub(crate) fn push_status(&self, result: io::Result<StatusOutput>) {
-		self.state().status_result_list.push_back(result);
+	pub(crate) fn push_status(&self, result: StatusOutput) {
+		self.state().status_script.push_back(Ok(result));
+	}
+
+	pub(crate) fn push_status_error(&self, error: io::Error) {
+		self.state().status_script.push_back(Err(error));
 	}
 
 	pub(crate) fn git_call_list(&self) -> Vec<(Vec<String>, PathBuf, Option<Duration>)> {
@@ -59,7 +63,7 @@ impl Git for FakeSlow {
 		state
 			.git_call_list
 			.push((step.argument.clone(), step.directory.clone(), step.timeout));
-		state.git_result_list.pop_front().unwrap_or_else(|| {
+		state.git_script.pop_front().unwrap_or_else(|| {
 			Ok(GitOutput {
 				passed: true,
 				stdout: String::new(),
@@ -80,7 +84,7 @@ impl SlowRunner for FakeSlow {
 		state
 			.status_call_list
 			.push((argv.to_vec(), cwd.to_path_buf(), timeout_second));
-		state.status_result_list.pop_front().unwrap_or_else(|| {
+		state.status_script.pop_front().unwrap_or_else(|| {
 			Ok(StatusOutput {
 				stdout: String::from(r#"{"version":1,"field":{}}"#),
 				stderr: String::new(),

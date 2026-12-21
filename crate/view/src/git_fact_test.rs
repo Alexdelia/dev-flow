@@ -15,7 +15,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) struct FakeGit {
 	pub(crate) call_list: RefCell<Vec<Vec<String>>>,
 	output_list: Vec<(Vec<String>, GitOutput)>,
-	timeout_list: RefCell<Vec<Option<Duration>>>,
+	timeout_record: RefCell<Vec<Option<Duration>>>,
 }
 
 impl FakeGit {
@@ -27,7 +27,7 @@ impl FakeGit {
 		Self {
 			call_list: RefCell::new(Vec::new()),
 			output_list,
-			timeout_list: RefCell::new(Vec::new()),
+			timeout_record: RefCell::new(Vec::new()),
 		}
 	}
 }
@@ -35,7 +35,7 @@ impl FakeGit {
 impl Git for FakeGit {
 	fn run(&self, step: &GitStep) -> io::Result<GitOutput> {
 		self.call_list.borrow_mut().push(step.argument.clone());
-		self.timeout_list.borrow_mut().push(step.timeout);
+		self.timeout_record.borrow_mut().push(step.timeout);
 		for (argument, output) in &self.output_list {
 			if argument == &step.argument {
 				return Ok(output.clone());
@@ -231,7 +231,7 @@ fn failed_call_marks_key_failed_and_timeout_is_forwarded() {
 		[String::from("git.dirty")]
 	);
 	assert_eq!(
-		*git.timeout_list.borrow(),
+		*git.timeout_record.borrow(),
 		vec![Some(Duration::from_secs(7))]
 	);
 }

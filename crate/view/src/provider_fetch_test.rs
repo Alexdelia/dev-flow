@@ -29,10 +29,10 @@ fn provider_fields_set_state_text_tone_and_errors() {
 	let mut board = first_frame(&list);
 	let slow = ScriptSlow::new(
 		Vec::new(),
-		vec![status_ok(
+		vec![Ok(status_ok(
 			r#"{"version":1,"field":{"ci":{"state":"ok","text":"green","tone":"good"},"pr":{"error":"rate limited\ntry later"}}}"#,
 			"",
-		)],
+		))],
 	);
 	run_fetch(&list, &mut board, &slow);
 	let row = &board.rows()[0];
@@ -70,7 +70,10 @@ fn provider_failure_marks_all_remote_cells_failed_with_first_stderr_line() {
 	let mut board = first_frame(&list);
 	let slow = ScriptSlow::new(
 		Vec::new(),
-		vec![status_ok("not json", "  provider exploded  \nsecond line")],
+		vec![Ok(status_ok(
+			"not json",
+			"  provider exploded  \nsecond line",
+		))],
 	);
 	run_fetch(&list, &mut board, &slow);
 	let row = &board.rows()[0];
@@ -86,7 +89,7 @@ fn provider_failure_marks_all_remote_cells_failed_with_first_stderr_line() {
 	assert_eq!(row.detail_list, ["provider exploded"]);
 
 	let mut board = first_frame(&list);
-	let slow = ScriptSlow::new(Vec::new(), vec![status_ok(r#"{"version":2}"#, "")]);
+	let slow = ScriptSlow::new(Vec::new(), vec![Ok(status_ok(r#"{"version":2}"#, ""))]);
 	run_fetch(&list, &mut board, &slow);
 	assert_eq!(
 		board.rows()[0].detail_list,
@@ -131,10 +134,10 @@ fn missing_declared_remote_prints_fresh_missing() {
 	let mut board = first_frame(&list);
 	let slow = ScriptSlow::new(
 		Vec::new(),
-		vec![status_ok(
+		vec![Ok(status_ok(
 			r#"{"version":1,"field":{"ci":{"state":"ok","text":"green"}}}"#,
 			"",
-		)],
+		))],
 	);
 	run_fetch(&list, &mut board, &slow);
 	let row = &board.rows()[0];

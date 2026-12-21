@@ -83,30 +83,8 @@ impl Board {
 			.chain(folder_row_list)
 			.collect();
 		apply_goal_names(&mut row_list, root, &names_by_root);
-		let resolved_list: Vec<Option<Resolved>> = session_list
-			.iter()
-			.map(|entry| resolve_cwd(list, &entry.record.cwd))
-			.collect();
-		let any_root_keys = row_key_set(list);
-		let mut any_associated = vec![false; session_list.len()];
-		for (index, resolved) in resolved_list.iter().enumerate() {
-			if let Some(resolved) = resolved {
-				any_associated[index] =
-					any_root_keys.contains(&(resolved.repo.clone(), resolved.branch.clone()));
-			}
-		}
-		let mut associated = vec![false; session_list.len()];
-		for (index, (entry, resolved)) in session_list.iter().zip(&resolved_list).enumerate() {
-			let Some(resolved) = resolved else {
-				continue;
-			};
-			for row in &mut row_list {
-				if row.repo == resolved.repo && row.branch == resolved.branch {
-					row.sessions.push(entry.clone());
-					associated[index] = true;
-				}
-			}
-		}
+		let (resolved_list, any_associated, associated) =
+			associate_sessions(list, &mut row_list, session_list);
 		let slow_key_set: BTreeSet<String> = git_fact::needed_key_set(root)
 			.union(&flow::remote_key_set(root))
 			.cloned()
@@ -163,6 +141,38 @@ impl Board {
 	pub fn actions(&self) -> &[Action] {
 		&self.action_list
 	}
+}
+
+fn associate_sessions(
+	list: &RepoList,
+	row_list: &mut [Row],
+	session_list: &[SessionEntry],
+) -> (Vec<Option<Resolved>>, Vec<bool>, Vec<bool>) {
+	let resolved_list: Vec<Option<Resolved>> = session_list
+		.iter()
+		.map(|entry| resolve_cwd(list, &entry.record.cwd))
+		.collect();
+	let any_root_keys = row_key_set(list);
+	let mut any_associated = vec![false; session_list.len()];
+	for (index, resolved) in resolved_list.iter().enumerate() {
+		if let Some(resolved) = resolved {
+			any_associated[index] =
+				any_root_keys.contains(&(resolved.repo.clone(), resolved.branch.clone()));
+		}
+	}
+	let mut associated = vec![false; session_list.len()];
+	for (index, (entry, resolved)) in session_list.iter().zip(&resolved_list).enumerate() {
+		let Some(resolved) = resolved else {
+			continue;
+		};
+		for row in row_list.iter_mut() {
+			if row.repo == resolved.repo && row.branch == resolved.branch {
+				row.sessions.push(entry.clone());
+				associated[index] = true;
+			}
+		}
+	}
+	(resolved_list, any_associated, associated)
 }
 
 fn apply_goal_names(
