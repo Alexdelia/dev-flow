@@ -26,6 +26,82 @@
               type = lib.types.nullOr lib.types.str;
               default = null;
             };
+            default = lib.mkOption {
+              description = "root chosen by a bare `dev-flow view` when no cwd matches; at most 1 root sets this";
+              type = lib.types.bool;
+              default = false;
+            };
+            plan = lib.mkOption {
+              description = "where a root reads plan data for its rows";
+              type = lib.types.nullOr (
+                lib.types.submodule {
+                  options = {
+                    source = lib.mkOption {
+                      description = "state_root: branch folders under `state_root`; worktree: progress file in each worktree";
+                      type = lib.types.enum [
+                        "state_root"
+                        "worktree"
+                      ];
+                      default = "state_root";
+                    };
+                    progress_file = lib.mkOption {
+                      description = "worktree progress file template with `{folder}` placeholder";
+                      type = lib.types.str;
+                      default = "progress.md";
+                    };
+                    question_file = lib.mkOption {
+                      description = "worktree question file template with `{folder}` placeholder";
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                    };
+                  };
+                }
+              );
+              default = null;
+            };
+            section = lib.mkOption {
+              description = "ordered board sections for the root";
+              type = lib.types.nullOr (
+                lib.types.listOf (
+                  lib.types.submodule {
+                    options = {
+                      name = lib.mkOption {
+                        description = "section header word";
+                        type = lib.types.str;
+                      };
+                      tone = lib.mkOption {
+                        description = "section color tone";
+                        type = lib.types.enum [
+                          "attention"
+                          "active"
+                          "muted"
+                          "good"
+                          "bad"
+                        ];
+                      };
+                      when = lib.mkOption {
+                        description = "match objects; a row matches when any object matches every key";
+                        type = lib.types.listOf (
+                          lib.types.attrsOf (lib.types.either lib.types.str (lib.types.listOf lib.types.str))
+                        );
+                        default = [ ];
+                      };
+                      hint = lib.mkOption {
+                        description = "detail line template under every row of the section";
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                      };
+                    };
+                  }
+                )
+              );
+              default = null;
+            };
+            column = lib.mkOption {
+              description = "ordered fact keys after the plan id";
+              type = lib.types.nullOr (lib.types.listOf lib.types.str);
+              default = null;
+            };
           };
         }
       );

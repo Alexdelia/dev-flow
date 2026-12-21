@@ -88,6 +88,9 @@
         module = import ./dx/nix/module-check.nix {
           inherit self pkgs home-manager;
         };
+        module-default = import ./dx/nix/module-default-check.nix {
+          inherit self pkgs home-manager;
+        };
         pre-commit = hook;
         inherit (rustCheck) clippy deny;
         treefmt = format.config.build.check ./.;
