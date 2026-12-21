@@ -13,6 +13,9 @@ mod flow_test;
 mod frontmatter;
 mod git_fact;
 mod leaf;
+mod provider;
+#[cfg(test)]
+mod provider_test;
 mod render;
 mod root;
 #[cfg(test)]
