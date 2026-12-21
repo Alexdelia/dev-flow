@@ -46,6 +46,18 @@ fn root_view_fields_default_when_absent() {
 	assert_eq!(root.plan, None);
 	assert_eq!(root.section, None);
 	assert_eq!(root.column, None);
+	assert_eq!(root.fetch_parallel, 4);
+}
+
+#[test]
+fn fetch_parallel_parses() {
+	let text = r#"{
+		"version": 1,
+		"root": [{"name": "p", "path": "/home/alex/p", "state_root": null, "fetch_parallel": 2}],
+		"repo": {}
+	}"#;
+	let list = RepoList::parse(text).expect("parallel list");
+	assert_eq!(list.root[0].fetch_parallel, 2);
 }
 
 #[test]

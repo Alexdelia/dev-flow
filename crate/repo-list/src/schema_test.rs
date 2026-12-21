@@ -36,6 +36,45 @@ fn repo_defaults_are_main_tracked_and_hooked() {
 }
 
 #[test]
+fn slow_fields_default() {
+	let list = RepoList::parse(MINIMAL).expect("minimal list");
+	let repo = list.repo("nixconf").expect("nixconf");
+	assert!(!repo.fetch);
+	assert_eq!(repo.status_command, None);
+	assert_eq!(repo.status_timeout_second, 20);
+}
+
+#[test]
+fn slow_fields_parse() {
+	let text = r#"{
+		"version": 1,
+		"root": [],
+		"repo": {
+			"black-mamba": {
+				"layout": "bare",
+				"fetch": true,
+				"status_command": ["provider", "{branch}", "{folder}", "{worktree}", "{repo}"],
+				"status_timeout_second": 5
+			}
+		}
+	}"#;
+	let list = RepoList::parse(text).expect("slow list");
+	let repo = list.repo("black-mamba").expect("black-mamba");
+	assert!(repo.fetch);
+	assert_eq!(
+		repo.status_command,
+		Some(vec![
+			String::from("provider"),
+			String::from("{branch}"),
+			String::from("{folder}"),
+			String::from("{worktree}"),
+			String::from("{repo}")
+		])
+	);
+	assert_eq!(repo.status_timeout_second, 5);
+}
+
+#[test]
 fn plain_layout_parses() {
 	let text = r#"{
 		"version": 1,

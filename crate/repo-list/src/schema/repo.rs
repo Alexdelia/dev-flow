@@ -18,6 +18,16 @@ pub struct RepoConfig {
 	pub hook: bool,
 	#[serde(default)]
 	pub hook_route: Option<String>,
+	#[serde(default)]
+	pub fetch: bool,
+	#[serde(default)]
+	pub status_command: Option<Vec<String>>,
+	#[serde(default = "default_status_timeout_second")]
+	pub status_timeout_second: u64,
+}
+
+fn default_status_timeout_second() -> u64 {
+	20
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
