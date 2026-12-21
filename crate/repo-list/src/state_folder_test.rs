@@ -31,6 +31,10 @@ fn root(path: &Path, state_root: Option<&Path>) -> RootConfig {
 		name: String::from("p"),
 		path: path.to_path_buf(),
 		state_root: state_root.map(Path::to_path_buf),
+		default: false,
+		plan: None,
+		section: None,
+		column: None,
 	}
 }
 
