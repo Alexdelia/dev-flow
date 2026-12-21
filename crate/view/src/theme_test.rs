@@ -5,40 +5,53 @@ use ui::test_support::{
 };
 use ui::{Ansi, Fragment, GlyphMode, Piece, Serializer, StyledLine, Tone};
 
-use crate::leaf::section::Section;
+use crate::leaf::section::SectionTone;
 use crate::leaf::{
-	goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
+	git, goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
 };
 use crate::theme::THEME;
 
 const APP_LEAF_PATH_LIST: &[&str] = &[
-	"goal", "missing", "muted", "note", "phase", "plan_id", "progress", "proposal", "question",
-	"section",
+	"git", "goal", "missing", "muted", "note", "phase", "plan_id", "progress", "proposal",
+	"question", "section",
 ];
 const APP_PLAIN_KEY_LIST: &[&str] = &["proposal.gap"];
 
 fn section_sample_list() -> Vec<(&'static str, Fragment)> {
 	vec![
 		(
-			"section.needs_you",
-			section::section_heading(Section::NeedsYou, 4),
+			"section.attention",
+			section::section_heading("needs you", SectionTone::Attention, 4),
 		),
 		(
-			"section.in_motion",
-			section::section_heading(Section::InMotion, 2),
+			"section.active",
+			section::section_heading("in motion", SectionTone::Active, 2),
 		),
 		(
-			"section.stalled",
-			section::section_heading(Section::Stalled, 3),
+			"section.muted",
+			section::section_heading("stalled", SectionTone::Muted, 3),
 		),
 		(
-			"section.no_plan_data",
-			section::section_heading(Section::NoPlanData, 1),
+			"section.good",
+			section::section_heading("done", SectionTone::Good, 2),
+		),
+		(
+			"section.bad",
+			section::section_heading("blocked", SectionTone::Bad, 2),
 		),
 		(
 			"section.zero",
-			section::section_heading(Section::NeedsYou, 0),
+			section::section_heading("needs you", SectionTone::Attention, 0),
 		),
+	]
+}
+
+fn git_sample_list() -> Vec<(&'static str, Fragment)> {
+	vec![
+		("git.count", git::count("3", "dirty")),
+		("git.zero", git::count("0", "dirty")),
+		("git.dim", git::upstream("present")),
+		("git.gone", git::upstream("gone")),
 	]
 }
 
@@ -78,6 +91,7 @@ fn footer_sample_list() -> Vec<(&'static str, Fragment)> {
 fn app_sample_list() -> Vec<(&'static str, Fragment)> {
 	[
 		section_sample_list(),
+		git_sample_list(),
 		cell_sample_list(),
 		footer_sample_list(),
 	]
@@ -139,13 +153,52 @@ fn status_palette_follows_the_spec() {
 #[test]
 fn section_heading_colors_and_zero_count_are_distinct() {
 	assert_eq!(
-		ansi(section::section_heading(Section::NeedsYou, 4)),
+		ansi(section::section_heading(
+			"needs you",
+			SectionTone::Attention,
+			4
+		)),
 		"\u{1b}[33mneeds you \u{1b}[0m\u{1b}[33m\u{1b}[1m4\u{1b}[0m"
 	);
 	assert_eq!(
-		ansi(section::section_heading(Section::InMotion, 0)),
+		ansi(section::section_heading(
+			"in motion",
+			SectionTone::Active,
+			0
+		)),
 		"\u{1b}[36min motion \u{1b}[0m\u{1b}[2m0\u{1b}[0m"
 	);
+}
+
+#[test]
+fn section_tones_use_their_fixed_palette() {
+	let table = [
+		(SectionTone::Attention, "needs you", "\u{1b}[33mneeds you"),
+		(SectionTone::Active, "in motion", "\u{1b}[36min motion"),
+		(SectionTone::Muted, "stalled", "\u{1b}[2mstalled"),
+		(SectionTone::Good, "done", "\u{1b}[32mdone"),
+		(SectionTone::Bad, "blocked", "\u{1b}[31mblocked"),
+	];
+	for (tone, name, expected) in table {
+		let text = ansi(section::section_heading(name, tone, 0));
+		assert!(text.starts_with(expected), "{tone:?}: {text:?}");
+	}
+}
+
+#[test]
+fn git_cells_carry_fixed_colors() {
+	assert_eq!(
+		ansi(git::count("3", "dirty")),
+		"\u{1b}[33m\u{1b}[1m3\u{1b}[0m dirty"
+	);
+	assert_eq!(ansi(git::count("0", "dirty")), "\u{1b}[2m0 dirty\u{1b}[0m");
+	assert_eq!(ansi(git::upstream("gone")), "\u{1b}[31mgone\u{1b}[0m");
+	for word in ["present", "none"] {
+		assert_eq!(
+			ansi(git::upstream(word)),
+			format!("\u{1b}[2m{word}\u{1b}[0m")
+		);
+	}
 }
 
 #[test]

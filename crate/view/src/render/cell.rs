@@ -3,7 +3,7 @@ use ui::{Fragment, Piece, Plain, Serializer, StyledLine, Tone};
 use unicode_width::UnicodeWidthStr;
 
 use crate::age::updated_age;
-use crate::leaf::{goal, missing, note, phase, plan_id, progress, question};
+use crate::leaf::{git, goal, missing, note, phase, plan_id, progress, question};
 use crate::row::Row;
 use crate::theme::THEME;
 
@@ -15,52 +15,66 @@ pub(crate) struct Cell {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RowCells {
-	pub(crate) age: Cell,
-	pub(crate) goal: Cell,
 	pub(crate) id: Cell,
-	pub(crate) next: Cell,
-	pub(crate) progress: Cell,
-	pub(crate) question: Cell,
-	pub(crate) status: Cell,
+	pub(crate) column_list: Vec<Cell>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ColumnWidth {
-	pub(crate) age: usize,
-	pub(crate) goal: usize,
 	pub(crate) id: usize,
-	pub(crate) progress: usize,
-	pub(crate) question: usize,
-	pub(crate) status: usize,
+	pub(crate) column_list: Vec<usize>,
 }
 
 impl ColumnWidth {
-	pub(crate) fn measure(cells_list: &[RowCells], show_question: bool) -> Self {
+	pub(crate) fn measure(cells_list: &[RowCells]) -> Self {
 		let mut width = Self::default();
 		for cells in cells_list {
-			width.age = width.age.max(cells.age.width);
-			width.goal = width.goal.max(cells.goal.width);
 			width.id = width.id.max(cells.id.width);
-			width.progress = width.progress.max(cells.progress.width);
-			width.status = width.status.max(cells.status.width);
-			if show_question {
-				width.question = width.question.max(cells.question.width);
+			if width.column_list.len() < cells.column_list.len() {
+				width.column_list.resize(cells.column_list.len(), 0);
+			}
+			for (index, cell) in cells.column_list.iter().enumerate() {
+				if let Some(slot) = width.column_list.get_mut(index) {
+					*slot = (*slot).max(cell.width);
+				}
 			}
 		}
 		width
 	}
 }
 
-pub(crate) fn row_cells(row: &Row, now_second: i64) -> RowCells {
+pub(crate) fn row_cells(row: &Row, column_list: &[String], now_second: i64) -> RowCells {
 	RowCells {
-		age: age_cell(row.updated.as_deref(), now_second),
-		goal: goal_cell(&row.goal),
 		id: cell(plan_id::plan_id(&row.repo, &row.folder)),
-		next: next_cell(row.next.as_deref()),
-		progress: progress::progress(row.task.as_deref())
-			.map_or_else(|| cell(missing::missing()), cell),
-		question: question_cell(row.question_count),
-		status: status_cell(row.status.as_deref()),
+		column_list: column_list
+			.iter()
+			.map(|key| column_cell(row, key, now_second))
+			.collect(),
+	}
+}
+
+fn column_cell(row: &Row, key: &str, now_second: i64) -> Cell {
+	let value = row.fact_map.get(key).map(String::as_str);
+	match key {
+		"status" => status_cell(value),
+		"task" => task_cell(value),
+		"updated" | "git.commit_age" => age_cell(value, now_second),
+		"question" => question_cell(row.question_count),
+		"goal" => goal_cell(value.unwrap_or("")),
+		"next" => next_cell(value),
+		"git.upstream" => upstream_cell(value),
+		_ => git_label(key).map_or_else(|| text_cell(value), |label| git_count_cell(value, label)),
+	}
+}
+
+fn git_label(key: &str) -> Option<&'static str> {
+	match key {
+		"git.dirty" => Some("dirty"),
+		"git.unpushed" => Some("to push"),
+		"git.unpulled" => Some("behind"),
+		"git.default_unpulled" => Some("to pull"),
+		"git.default_unmerged" => Some("to merge"),
+		_ => None,
 	}
 }
 
@@ -88,6 +102,10 @@ fn age_cell(updated: Option<&str>, now_second: i64) -> Cell {
 		.map_or_else(|| cell(missing::missing()), |duration| cell(age(duration)))
 }
 
+fn task_cell(task: Option<&str>) -> Cell {
+	progress::progress(task).map_or_else(|| cell(missing::missing()), cell)
+}
+
 fn goal_cell(goal: &str) -> Cell {
 	if goal.is_empty() || goal == "none" {
 		return cell(missing::missing());
@@ -112,6 +130,27 @@ fn question_cell(count: usize) -> Cell {
 fn status_cell(status: Option<&str>) -> Cell {
 	match status {
 		Some(word) if !word.is_empty() => cell(phase::phase(word)),
+		_ => cell(missing::missing()),
+	}
+}
+
+fn git_count_cell(value: Option<&str>, label: &str) -> Cell {
+	match value {
+		Some(value) if !value.is_empty() => cell(git::count(value, label)),
+		_ => cell(missing::missing()),
+	}
+}
+
+fn upstream_cell(value: Option<&str>) -> Cell {
+	match value {
+		Some(value) if !value.is_empty() => cell(git::upstream(value)),
+		_ => cell(missing::missing()),
+	}
+}
+
+fn text_cell(value: Option<&str>) -> Cell {
+	match value {
+		Some(text) if !text.is_empty() => cell(note::note(text)),
 		_ => cell(missing::missing()),
 	}
 }

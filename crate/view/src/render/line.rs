@@ -2,7 +2,7 @@ use session::SessionStatus;
 use ui::{Joint, Piece, StyledLine, Tone};
 
 use crate::board::SessionEntry;
-use crate::leaf::section::Section;
+use crate::leaf::section::SectionTone;
 use crate::leaf::{muted, note, proposal, section};
 use crate::render::cell::{Cell, ColumnWidth, RowCells};
 
@@ -15,28 +15,36 @@ pub(crate) const fn blank_line() -> StyledLine {
 	}
 }
 
-pub(crate) fn section_line(section: Section, count: usize) -> StyledLine {
-	fragment_line(section::section_heading(section, count))
+pub(crate) fn section_line(name: &str, tone: SectionTone, count: usize) -> StyledLine {
+	fragment_line(section::section_heading(name, tone, count))
 }
 
 pub(crate) fn empty_section_line() -> StyledLine {
 	fragment_line(muted::muted("none"))
 }
 
-pub(crate) fn row_line(cells: &RowCells, width: &ColumnWidth, show_question: bool) -> StyledLine {
+pub(crate) fn row_line(cells: &RowCells, width: &ColumnWidth) -> StyledLine {
 	let mut line = blank_line();
-	push_cell(&mut line, &cells.id, width.id, true);
-	push_cell(&mut line, &cells.status, width.status, true);
-	push_cell(&mut line, &cells.progress, width.progress, true);
-	push_cell(&mut line, &cells.age, width.age, true);
-	if show_question {
-		push_cell(&mut line, &cells.question, width.question, true);
+	if cells.column_list.is_empty() {
+		push_fragment(&mut line, &cells.id);
+		return line;
 	}
-	push_cell(&mut line, &cells.goal, width.goal, true);
-	if let Some(fragment) = &cells.next.fragment {
-		line.piece_list.push(Piece::Fragment(fragment.clone()));
+	push_cell(&mut line, &cells.id, width.id, true);
+	for (index, cell) in cells.column_list.iter().enumerate() {
+		if index + 1 == cells.column_list.len() {
+			push_fragment(&mut line, cell);
+		} else {
+			let cell_width = width.column_list.get(index).copied().unwrap_or(0);
+			push_cell(&mut line, cell, cell_width, true);
+		}
 	}
 	line
+}
+
+fn push_fragment(line: &mut StyledLine, cell: &Cell) {
+	if let Some(fragment) = &cell.fragment {
+		line.piece_list.push(Piece::Fragment(fragment.clone()));
+	}
 }
 
 pub(crate) fn detail_line(text: &str) -> StyledLine {
@@ -74,9 +82,7 @@ fn fragment_line(fragment: ui::Fragment) -> StyledLine {
 }
 
 fn push_cell(line: &mut StyledLine, cell: &Cell, width: usize, separator: bool) {
-	if let Some(fragment) = &cell.fragment {
-		line.piece_list.push(Piece::Fragment(fragment.clone()));
-	}
+	push_fragment(line, cell);
 	push_spaces(line, width.saturating_sub(cell.width));
 	if separator {
 		push_spaces(line, 2);

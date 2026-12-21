@@ -174,7 +174,7 @@ fn two_root_list(workspace: &Workspace) -> RepoList {
 #[test]
 fn waiting_session_of_another_root_is_hidden() {
 	let workspace = Workspace::new();
-	let directory = workspace.plain_repo_in(&workspace.unused_root, "other", "feature/other");
+	let directory = Workspace::plain_repo_in(&workspace.unused_root, "other", "feature/other");
 	write_progress(
 		&workspace.state_two,
 		"other",
@@ -190,14 +190,14 @@ fn waiting_session_of_another_root_is_hidden() {
 	let list = two_root_list(&workspace);
 	let git = NoopGit::new();
 	let board = load_board(&list, "p", &sessions, &git);
-	assert!(board.rows().is_empty());
-	assert!(board.waiting_list.is_empty());
-	assert!(board.action_list.is_empty());
+	assert_eq!(board.rows(), []);
+	assert_eq!(board.waiting_list.as_slice(), []);
+	assert_eq!(board.action_list.as_slice(), []);
 
 	let unused = load_board(&list, "unused", &sessions, &git);
 	assert_eq!(unused.rows().len(), 1);
 	assert_eq!(unused.rows()[0].sessions.len(), 1);
-	assert!(unused.waiting_list.is_empty());
+	assert_eq!(unused.waiting_list.as_slice(), []);
 }
 
 #[test]

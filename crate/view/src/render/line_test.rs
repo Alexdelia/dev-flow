@@ -8,7 +8,8 @@ use super::line::{
 	session_line, waiting_line,
 };
 use crate::board::SessionEntry;
-use crate::leaf::section::Section;
+use crate::flow::default_column_list;
+use crate::leaf::section::SectionTone;
 use crate::render::cell::{ColumnWidth, row_cells};
 use crate::row::Row;
 use crate::theme::THEME;
@@ -16,7 +17,7 @@ use crate::theme::THEME;
 const NOW_SECOND: i64 = 1_797_395_700;
 
 fn row() -> Row {
-	Row {
+	let mut row = Row {
 		repo: String::from("dev"),
 		folder: String::from("flow"),
 		branch: String::from("flow"),
@@ -38,7 +39,9 @@ fn row() -> Row {
 		default_branch: String::from("main"),
 		plan_present: true,
 		fact_map: std::collections::BTreeMap::new(),
-	}
+	};
+	row.fact_map = crate::fact::fact_map(&row);
+	row
 }
 
 fn text(line: &StyledLine) -> String {
@@ -60,24 +63,29 @@ fn entry(id: &str, status: SessionStatus) -> SessionEntry {
 #[test]
 fn blank_and_section_lines_have_expected_text() {
 	assert_eq!(text(&blank_line()), "");
-	assert_eq!(text(&section_line(Section::NeedsYou, 4)), "needs you 4");
+	assert_eq!(
+		text(&section_line("needs you", SectionTone::Attention, 4)),
+		"needs you 4"
+	);
 	assert_eq!(text(&empty_section_line()), "none");
 }
 
 #[test]
 fn row_line_pads_columns_and_skips_question_when_hidden() {
-	let cells = row_cells(&row(), NOW_SECOND);
-	let width = ColumnWidth::measure(std::slice::from_ref(&cells), false);
+	let columns: Vec<String> = default_column_list()
+		.into_iter()
+		.filter(|column| column != "question")
+		.collect();
+	let cells = row_cells(&row(), &columns, NOW_SECOND);
+	let width = ColumnWidth::measure(std::slice::from_ref(&cells));
 	assert_eq!(
-		text(&row_line(&cells, &width, false)),
+		text(&row_line(&cells, &width)),
 		"dev/flow  build  1/2  4h 35m ago  g7  next"
 	);
-	let wide = ColumnWidth {
-		goal: width.goal + 2,
-		..width
-	};
+	let mut wide = width;
+	wide.column_list[3] += 2;
 	assert_eq!(
-		text(&row_line(&cells, &wide, false)),
+		text(&row_line(&cells, &wide)),
 		"dev/flow  build  1/2  4h 35m ago  g7    next"
 	);
 }

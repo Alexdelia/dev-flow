@@ -1,60 +1,72 @@
 use ui::{Hue, Meaning, Theme, Weight, theme};
 
 use crate::leaf::{
-	goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
+	git, goal, missing, muted, note, phase, plan_id, progress, proposal, question, section,
 };
 
 pub static THEME: Theme = theme![
 	ui::THEME,
 	(
-		section::NEEDS_YOU,
+		section::ATTENTION,
 		Hue::Yellow,
 		Weight::Regular,
 		Meaning::Warning
 	),
 	(
-		section::NEEDS_YOU_COUNT,
+		section::ATTENTION_COUNT,
 		Hue::Yellow,
 		Weight::Bold,
 		Meaning::Warning
 	),
 	(
-		section::IN_MOTION,
+		section::ACTIVE,
 		Hue::Cyan,
 		Weight::Regular,
 		Meaning::InProgress
 	),
 	(
-		section::IN_MOTION_COUNT,
+		section::ACTIVE_COUNT,
 		Hue::Cyan,
 		Weight::Bold,
 		Meaning::InProgress
 	),
-	(section::STALLED, Hue::Default, Weight::Dim, Meaning::Queued),
+	(section::MUTED, Hue::Default, Weight::Dim, Meaning::Queued),
 	(
-		section::STALLED_COUNT,
+		section::MUTED_COUNT,
 		Hue::Default,
 		Weight::BoldDim,
 		Meaning::Queued
 	),
+	(section::GOOD, Hue::Green, Weight::Regular, Meaning::Passed),
 	(
-		section::NO_PLAN_DATA,
-		Hue::Default,
-		Weight::Dim,
-		Meaning::Queued
+		section::GOOD_COUNT,
+		Hue::Green,
+		Weight::Bold,
+		Meaning::Passed
 	),
-	(
-		section::NO_PLAN_DATA_COUNT,
-		Hue::Default,
-		Weight::BoldDim,
-		Meaning::Queued
-	),
+	(section::BAD, Hue::Red, Weight::Regular, Meaning::Failed),
+	(section::BAD_COUNT, Hue::Red, Weight::Bold, Meaning::Failed),
 	(
 		section::ZERO,
 		Hue::Default,
 		Weight::Dim,
 		Meaning::SecondaryDetail
 	),
+	(git::COUNT, Hue::Yellow, Weight::Bold, Meaning::Warning),
+	(git::LABEL, Hue::Default, Weight::Regular, Meaning::Neutral),
+	(
+		git::ZERO,
+		Hue::Default,
+		Weight::Dim,
+		Meaning::SecondaryDetail
+	),
+	(
+		git::DIM,
+		Hue::Default,
+		Weight::Dim,
+		Meaning::SecondaryDetail
+	),
+	(git::GONE, Hue::Red, Weight::Regular, Meaning::Failed),
 	(plan_id::NAME, Hue::Magenta, Weight::Bold, Meaning::Name),
 	(
 		plan_id::SEPARATOR,

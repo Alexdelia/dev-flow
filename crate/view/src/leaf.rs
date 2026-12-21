@@ -1,3 +1,6 @@
+pub(crate) mod git;
+#[cfg(test)]
+mod git_test;
 pub(crate) mod goal;
 #[cfg(test)]
 mod goal_test;

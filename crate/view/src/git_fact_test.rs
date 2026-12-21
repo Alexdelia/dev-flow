@@ -225,7 +225,7 @@ fn failed_or_empty_commands_omit_their_keys() {
 fn unused_facts_make_no_calls() {
 	let directory = PathBuf::from("/work/feature-x");
 	let git = FakeGit::new(vec![(vec!["status", "--porcelain"], passed(" M a.rs\n"))]);
-	let needed: BTreeSet<String> = ["git.dirty"].into_iter().map(str::to_owned).collect();
+	let needed = BTreeSet::from([String::from("git.dirty")]);
 	let facts = row_facts(&row(Some(Layout::Bare), Some(&directory)), &git, &needed);
 	assert_eq!(facts.len(), 1);
 	assert_eq!(git.call_list.borrow().len(), 1);

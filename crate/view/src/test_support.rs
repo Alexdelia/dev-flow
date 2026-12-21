@@ -53,10 +53,10 @@ impl Workspace {
 	}
 
 	pub(crate) fn bare_repo(&self, name: &str, branches: &[&str]) -> PathBuf {
-		self.bare_repo_in(&self.p_root, name, branches)
+		Self::bare_repo_in(&self.p_root, name, branches)
 	}
 
-	pub(crate) fn bare_repo_in(&self, root: &Path, name: &str, branches: &[&str]) -> PathBuf {
+	pub(crate) fn bare_repo_in(root: &Path, name: &str, branches: &[&str]) -> PathBuf {
 		let repo_root = root.join(name);
 		let git_dir = repo_root.join(".bare");
 		fs::create_dir_all(git_dir.join("worktrees")).expect("worktrees");
@@ -75,10 +75,10 @@ impl Workspace {
 	}
 
 	pub(crate) fn plain_repo(&self, name: &str, branch: &str) -> PathBuf {
-		self.plain_repo_in(&self.p_root, name, branch)
+		Self::plain_repo_in(&self.p_root, name, branch)
 	}
 
-	pub(crate) fn plain_repo_in(&self, root: &Path, name: &str, branch: &str) -> PathBuf {
+	pub(crate) fn plain_repo_in(root: &Path, name: &str, branch: &str) -> PathBuf {
 		let repo_root = root.join(name);
 		let git_dir = repo_root.join(".git");
 		fs::create_dir_all(&git_dir).expect("plain git");

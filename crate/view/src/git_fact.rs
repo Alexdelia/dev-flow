@@ -38,15 +38,15 @@ pub(crate) fn row_facts(
 	let Some(directory) = row.directory.as_deref() else {
 		return facts;
 	};
-	if needed.contains("git.dirty") {
-		if let Some(output) = run(git, directory, "status", &["status", "--porcelain"]) {
-			let count = output
-				.stdout
-				.lines()
-				.filter(|line| !line.trim().is_empty())
-				.count();
-			let _ = facts.insert(String::from("git.dirty"), count.to_string());
-		}
+	if needed.contains("git.dirty")
+		&& let Some(output) = run(git, directory, "status", &["status", "--porcelain"])
+	{
+		let count = output
+			.stdout
+			.lines()
+			.filter(|line| !line.trim().is_empty())
+			.count();
+		let _ = facts.insert(String::from("git.dirty"), count.to_string());
 	}
 	let need_upstream = needed.contains("git.upstream");
 	let need_unpushed = needed.contains("git.unpushed");
@@ -95,17 +95,16 @@ pub(crate) fn row_facts(
 			let _ = facts.insert(String::from("git.default_unmerged"), value);
 		}
 	}
-	if needed.contains("git.commit_age") {
-		if let Some(output) = run(
+	if needed.contains("git.commit_age")
+		&& let Some(output) = run(
 			git,
 			directory,
 			"log",
 			&["log", "-1", "--format=%cs", "HEAD"],
 		) {
-			let value = output.stdout.trim();
-			if !value.is_empty() {
-				let _ = facts.insert(String::from("git.commit_age"), value.to_owned());
-			}
+		let value = output.stdout.trim();
+		if !value.is_empty() {
+			let _ = facts.insert(String::from("git.commit_age"), value.to_owned());
 		}
 	}
 	facts

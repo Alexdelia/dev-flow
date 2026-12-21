@@ -8,6 +8,8 @@ mod fact;
 #[cfg(test)]
 mod fact_test;
 mod flow;
+#[cfg(test)]
+mod flow_test;
 mod frontmatter;
 mod git_fact;
 mod leaf;

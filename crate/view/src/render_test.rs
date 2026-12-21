@@ -23,7 +23,7 @@ struct RowSpec<'a> {
 }
 
 fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec<'_>) -> Row {
-	Row {
+	let mut row = Row {
 		repo: repo.to_owned(),
 		folder: folder.to_owned(),
 		branch: folder.to_owned(),
@@ -45,7 +45,9 @@ fn row(repo: &str, folder: &str, goal: &str, status: Option<&str>, spec: RowSpec
 		default_branch: String::from("main"),
 		plan_present: !spec.no_plan_data,
 		fact_map: std::collections::BTreeMap::new(),
-	}
+	};
+	row.fact_map = crate::fact::fact_map(&row);
+	row
 }
 
 fn session(id: &str, status: SessionStatus, cwd: &str) -> SessionEntry {

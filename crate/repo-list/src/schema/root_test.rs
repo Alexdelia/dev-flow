@@ -133,8 +133,8 @@ fn section_tone_and_when_list_parse() {
 			SectionTone::Bad
 		]
 	);
-	assert!(sections[0].when.is_empty());
-	assert!(sections[1].when.is_empty());
+	assert_eq!(sections[0].when, Vec::<BTreeMap<String, WhenValue>>::new());
+	assert_eq!(sections[1].when, Vec::<BTreeMap<String, WhenValue>>::new());
 	assert_eq!(
 		sections[3].when[0],
 		BTreeMap::from([(
