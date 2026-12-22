@@ -45,6 +45,15 @@ fn worktree_help_hides_seed() {
 }
 
 #[test]
+fn help_lists_commit() {
+	let help = crate::command().render_help().to_string();
+	assert!(
+		help.contains("commit staged changes as an agent, with the Assisted-by trailer"),
+		"{help}"
+	);
+}
+
+#[test]
 fn help_snapshot() {
 	let help = crate::command().render_help().to_string();
 	let mut settings = insta::Settings::clone_current();

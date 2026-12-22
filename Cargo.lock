@@ -345,6 +345,7 @@ dependencies = [
  "cli-core-proc",
  "cli-core-ui",
  "dev-flow-checkout",
+ "dev-flow-commit",
  "dev-flow-repo",
  "dev-flow-repo-list",
  "dev-flow-session",
