@@ -144,7 +144,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 [[package]]
 name = "cli-core"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "clap_complete",
@@ -162,7 +162,7 @@ dependencies = [
 [[package]]
 name = "cli-core-app"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "cli-core-clock",
@@ -178,7 +178,7 @@ dependencies = [
 [[package]]
 name = "cli-core-clock"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "jiff",
  "tokio",
@@ -187,7 +187,7 @@ dependencies = [
 [[package]]
 name = "cli-core-completion"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "clap_complete",
@@ -198,7 +198,7 @@ dependencies = [
 [[package]]
 name = "cli-core-config"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -210,7 +210,7 @@ dependencies = [
 [[package]]
 name = "cli-core-doctor"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "cli-core-app",
  "cli-core-proc",
@@ -220,7 +220,7 @@ dependencies = [
 [[package]]
 name = "cli-core-exec"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -232,7 +232,7 @@ dependencies = [
 [[package]]
 name = "cli-core-lockfile"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "cli-core-clock",
  "rustix",
@@ -241,7 +241,7 @@ dependencies = [
 [[package]]
 name = "cli-core-log-filter"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "cli-core-proc",
  "cli-core-ui",
@@ -250,7 +250,7 @@ dependencies = [
 [[package]]
 name = "cli-core-proc"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "cli-core-clock",
  "cli-core-ui",
@@ -265,7 +265,7 @@ dependencies = [
 [[package]]
 name = "cli-core-replay"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "clap",
  "cli-core-app",
@@ -276,7 +276,7 @@ dependencies = [
 [[package]]
 name = "cli-core-signal"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "cli-core-app",
  "cli-core-clock",
@@ -288,7 +288,7 @@ dependencies = [
 [[package]]
 name = "cli-core-ui"
 version = "0.1.0"
-source = "git+https://github.com/Alexdelia/cli-core?branch=main#dc97ae87cc2dce44348d00828f619bc588c1376f"
+source = "git+https://github.com/Alexdelia/cli-core?branch=main#4d98a3f22b5d6d5a3f2426162b8cc782b497a7ba"
 dependencies = [
  "anstyle-parse",
  "base64",
