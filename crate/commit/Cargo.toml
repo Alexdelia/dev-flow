@@ -1,0 +1,12 @@
+[package]
+name = "dev-flow-commit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "commit"
+
+[lints]
+workspace = true

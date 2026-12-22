@@ -358,6 +358,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dev-flow-commit"
+version = "0.1.0"
+
+[[package]]
 name = "dev-flow-repo"
 version = "0.1.0"
 dependencies = [
