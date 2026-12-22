@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,8 @@ mod view_support;
 pub(crate) use view_support::*;
 pub(crate) const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 pub(crate) const NOW_SECOND: i64 = 3_000_000;
+
+type VariableLookup = Box<dyn Fn(&str) -> Option<OsString>>;
 
 #[derive(Debug, Default)]
 pub(crate) struct RecordingSpawner {
@@ -108,6 +111,7 @@ pub(crate) struct Sandbox {
 	pub(crate) input: RefCell<String>,
 	pub(crate) root: PathBuf,
 	pub(crate) seed_spawner: RecordingSpawner,
+	pub(crate) variable: VariableLookup,
 }
 
 impl crate::hook_input::StandardInput for Sandbox {
@@ -139,7 +143,22 @@ impl Sandbox {
 			input: RefCell::new(String::new()),
 			root,
 			seed_spawner: RecordingSpawner::default(),
+			variable: Box::new(|_| None),
 		}
+	}
+
+	pub(crate) fn with_variable(mut self, variable_list: &[(&str, &str)]) -> Self {
+		let owned: Vec<(String, String)> = variable_list
+			.iter()
+			.map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+			.collect();
+		self.variable = Box::new(move |name| {
+			owned
+				.iter()
+				.find(|(variable, _)| variable == name)
+				.map(|(_, value)| OsString::from(value))
+		});
+		self
 	}
 
 	pub(crate) fn write_list(&self, text: &str) {
@@ -177,6 +196,7 @@ impl Sandbox {
 			home: Some(self.home.clone()),
 			input: self,
 			git,
+			variable: &*self.variable,
 			slow: &self.slow,
 			direnv: &self.direnv,
 			desktop: &self.desktop,

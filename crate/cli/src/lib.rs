@@ -1,6 +1,7 @@
 mod activity_rename;
 mod claude_session;
 mod command;
+mod commit_command;
 mod cwd_file;
 mod desktop;
 mod direnv;
@@ -25,6 +26,8 @@ pub use mount::main_entry;
 
 #[cfg(test)]
 mod cli_test;
+#[cfg(test)]
+mod commit_command_test;
 #[cfg(test)]
 mod cwd_file_test;
 #[cfg(test)]

@@ -18,7 +18,7 @@ use crate::direnv::Direnv;
 use crate::hook_input::{PROCESS, StandardInput};
 use crate::process_slow::ProcessSlow;
 use crate::seed_process::ProcessSeedSpawner;
-use crate::{mount, repo_command, session_command, view_command, worktree_command};
+use crate::{commit_command, mount, repo_command, session_command, view_command, worktree_command};
 
 const DATA_HOME_DIR: &str = ".local/share";
 const DATA_HOME_VARIABLE: &str = "XDG_DATA_HOME";
@@ -32,6 +32,7 @@ pub(crate) struct Session<'a> {
 	pub(crate) home: Option<PathBuf>,
 	pub(crate) input: &'a dyn StandardInput,
 	pub(crate) git: &'a dyn Git,
+	pub(crate) variable: &'a dyn Fn(&str) -> Option<OsString>,
 	pub(crate) slow: &'a dyn view::SlowRunner,
 	pub(crate) direnv: &'a dyn Direnv,
 	pub(crate) desktop: &'a dyn Desktop,
@@ -81,6 +82,13 @@ impl CliError {
 	pub(crate) fn failure(message: impl Into<String>) -> Self {
 		Self {
 			exit: Exit::Unavailable,
+			message: message.into(),
+		}
+	}
+
+	pub(crate) fn refused(message: impl Into<String>) -> Self {
+		Self {
+			exit: Exit::NoPermission,
 			message: message.into(),
 		}
 	}
@@ -136,6 +144,7 @@ pub(crate) fn dispatch(
 	let seed_spawner = ProcessSeedSpawner::new(binary, context.detach);
 	let desktop = ProcessDesktop::new(clock, context.runner, &git.runtime);
 	let slow = ProcessSlow::new(clock, context.terminate);
+	let variable = |name: &str| env::var_os(name);
 	let mut session = Session {
 		config_path: context
 			.env
@@ -149,6 +158,7 @@ pub(crate) fn dispatch(
 		home: context.env.home.clone(),
 		input: &PROCESS,
 		git: &git,
+		variable: &variable,
 		slow: &slow,
 		direnv: &git,
 		desktop: &desktop,
@@ -166,6 +176,7 @@ pub(crate) fn dispatch(
 			Ok(())
 		}
 		Command::View(command) => view_command::run(command, &mut session),
+		Command::Commit(args) => commit_command::run(args, &session),
 	};
 	reported(result, &mut session)
 }

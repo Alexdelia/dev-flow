@@ -345,6 +345,7 @@ dependencies = [
  "cli-core-proc",
  "cli-core-ui",
  "dev-flow-checkout",
+ "dev-flow-commit",
  "dev-flow-repo",
  "dev-flow-repo-list",
  "dev-flow-session",
@@ -355,6 +356,14 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "dev-flow-commit"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

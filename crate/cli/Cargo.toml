@@ -18,6 +18,7 @@ checkout.workspace = true
 clap.workspace = true
 cli_core.workspace = true
 clock.workspace = true
+commit.workspace = true
 exec.workspace = true
 proc.workspace = true
 repo.workspace = true

@@ -28,6 +28,42 @@ pub(crate) enum Command {
 	Session(SessionCommand),
 	#[command(about = "show waiting sessions and stalled work")]
 	View(ViewArgs),
+	#[command(about = "commit staged changes as an agent, with the Assisted-by trailer")]
+	Commit(CommitArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CommitArgs {
+	#[arg(
+		short = 'C',
+		value_name = "DIR",
+		help = "run every git call in DIR, default the current directory"
+	)]
+	pub(crate) directory: Option<PathBuf>,
+	#[arg(
+		long,
+		help = "replace the last commit's message, staged changes included"
+	)]
+	pub(crate) amend: bool,
+	#[arg(
+		long,
+		value_name = "ID",
+		value_parser = commit::model_id,
+		help = "model id for the Assisted-by trailer, detected when missing"
+	)]
+	pub(crate) model: Option<commit::ModelId>,
+	#[arg(
+		long,
+		value_name = "LEVEL",
+		value_parser = commit::effort,
+		help = "effort for the Assisted-by trailer, detected when missing"
+	)]
+	pub(crate) effort: Option<commit::Effort>,
+	#[arg(
+		value_name = "SUBJECT",
+		help = "1 line `type(scope): subject`, ascii, at most 80 chars"
+	)]
+	pub(crate) subject: String,
 }
 
 #[derive(Debug, Args)]

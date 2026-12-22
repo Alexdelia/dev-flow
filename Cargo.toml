@@ -23,6 +23,7 @@ ui = { package = "cli-core-ui", version = "0.1.0", git = "https://github.com/Ale
 jiff = { version = "1", default-features = false, features = ["std"] }
 unicode-width = "0.2"
 checkout = { package = "dev-flow-checkout", path = "crate/checkout", version = "0.1.0" }
+commit = { package = "dev-flow-commit", path = "crate/commit", version = "0.1.0" }
 repo = { package = "dev-flow-repo", path = "crate/repo", version = "0.1.0" }
 repo_list = { package = "dev-flow-repo-list", path = "crate/repo-list", version = "0.1.0" }
 session = { package = "dev-flow-session", path = "crate/session", version = "0.1.0" }
