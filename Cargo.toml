@@ -9,17 +9,17 @@ license = "GPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
-app = { package = "cli-core-app", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
+app = { package = "cli-core-app", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
 clap = { version = "4", features = ["derive", "wrap_help"] }
-cli_core = { package = "cli-core", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
-clock = { package = "cli-core-clock", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
-exec = { package = "cli-core-exec", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
+cli_core = { package = "cli-core", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
+clock = { package = "cli-core-clock", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
+exec = { package = "cli-core-exec", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
 insta = { version = "1", default-features = false }
-lockfile = { package = "cli-core-lockfile", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
-proc = { package = "cli-core-proc", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95" }
+lockfile = { package = "cli-core-lockfile", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
+proc = { package = "cli-core-proc", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main" }
 rustix = { version = "1", default-features = false, features = ["fs", "std", "thread"] }
 tokio = { version = "1", default-features = false, features = ["rt"] }
-ui = { package = "cli-core-ui", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", rev = "2fc4aba65d2359a68f17e3e3afe9498925220b95", features = ["age", "git"] }
+ui = { package = "cli-core-ui", version = "0.1.0", git = "https://github.com/Alexdelia/cli-core", branch = "main", features = ["age", "git"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
 unicode-width = "0.2"
 checkout = { package = "dev-flow-checkout", path = "crate/checkout", version = "0.1.0" }
