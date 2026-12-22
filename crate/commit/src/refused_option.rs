@@ -12,7 +12,6 @@ const REFUSED_LONG_NAME_LIST: [&str; 7] = [
 const REFUSED_SHORT_OPTION_LIST: [char; 6] = ['m', 'F', 't', 'c', 'C', 'e'];
 const FIXUP_NAME: &str = "fixup";
 const REFUSED_FIXUP_PREFIX_LIST: [&str; 2] = ["amend:", "reword:"];
-const MIN_PREFIX_LENGTH: usize = 3;
 
 #[must_use]
 pub fn refused_option(argument: &str, next: Option<&str>) -> bool {
@@ -27,7 +26,7 @@ fn refused_long(long: &str, next: Option<&str>) -> bool {
 		Some((name, value)) => (name, Some(value)),
 		None => (long, next),
 	};
-	if name.len() < MIN_PREFIX_LENGTH {
+	if name.is_empty() {
 		return false;
 	}
 	let abbreviates = |option: &str| option.starts_with(name);

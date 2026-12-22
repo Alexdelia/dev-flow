@@ -26,15 +26,23 @@ fn every_message_option_is_refused_in_its_long_spelling() {
 }
 
 #[test]
-fn long_prefix_of_at_least_3_chars_is_refused() {
+fn any_long_prefix_is_refused() {
 	for argument in [
 		"--mes", "--mess", "--mess=x", "--templ", "--trai", "--fil", "--edi", "--ree", "--reu",
-		"--reuse",
+		"--reuse", "--me", "--me=x", "--m", "--tr", "--e", "--ed",
 	] {
 		assert!(refused(argument), "{argument}");
 	}
-	assert!(!refused("--me"));
-	assert!(!refused("--ed"));
+	for argument in [
+		"--",
+		"--fix",
+		"--amend",
+		"--no-edit",
+		"--author",
+		"--squash",
+	] {
+		assert!(!refused(argument), "{argument}");
+	}
 }
 
 #[test]
